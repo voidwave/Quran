@@ -843,7 +843,6 @@ function initializePage() {
     SurahText = document.getElementById('maincontent');
     var randomButton = document.getElementById("random-button");
     var randomSurahButton = document.getElementById("randomSurah-button");
-    var clearButton = document.getElementById('clear-button');
     var list = document.getElementById("nav");
     var navBackdrop = document.getElementById("nav-backdrop");
     var closeNavButton = document.getElementById("nav-close");
@@ -958,17 +957,6 @@ function initializePage() {
         ViewSurah(generateRandomNumber(0, 113));
     });
 
-    // Clear button functionality
-    clearButton.addEventListener('click', function () {
-        closeToolsMenu();
-        stopPlayback();
-        SurahText.innerHTML = emptyStateHTML(); // Clear the displayed surah and ayah
-        clearSearch();                          // Clear the search field and the results
-        clearSurahSelection();
-        resume.forget('index');                 // Nothing to resume: the state is empty again
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-
     // Back to top button
     toTop.addEventListener('click', function () {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1066,8 +1054,7 @@ function runSearch(scrollToResults) {
     resultsContainer.innerHTML = '';
 
     if (currentMatches.length === 0) {
-        resultsContainer.innerHTML = '<p class="empty">لا توجد نتائج مطابقة'
-            + (selectedSurah !== null ? ' في سورة ' + surahName(selectedSurah) : '') + '.</p>';
+        resultsContainer.innerHTML = '<p class="empty">لا توجد نتائج مطابقة.</p>';
         return;
     }
 
@@ -1078,7 +1065,7 @@ function runSearch(scrollToResults) {
     }
 }
 
-/* Re-renders the current results, for example after the selected surah changed. */
+/* Re-renders the current results, for example after the tafsir sources changed. */
 function refreshSearchResults() {
     if (!surasClean) {
         return;
@@ -1086,13 +1073,11 @@ function refreshSearchResults() {
     runSearch(false);
 }
 
-/* Collects every ayah that contains the query (in the selected surah only). */
+/* Collects every ayah in the whole Quran that contains the query. */
 function collectMatches(query) {
     const matches = [];
-    const firstSurah = selectedSurah === null ? 0 : selectedSurah;
-    const lastSurah = selectedSurah === null ? surasClean.length - 1 : selectedSurah;
 
-    for (let s = firstSurah; s <= lastSurah; s++) {
+    for (let s = 0; s < surasClean.length; s++) {
         const ayahs = surasClean[s].children;
         for (let a = 0; a < ayahs.length; a++) {
             const cleanText = ayahs[a].getAttribute('text') || '';
@@ -1117,9 +1102,7 @@ function appendResultsPage() {
 
     if (renderedMatches === 0) {
         document.getElementById('search-results').insertAdjacentHTML('beforeend',
-            '<p class="results-meta">' + toArabicDigits(currentMatches.length) + ' نتيجة'
-            + (selectedSurah !== null ? ' في سورة ' + surahName(selectedSurah) : '')
-            + '</p>');
+            '<p class="results-meta">' + toArabicDigits(currentMatches.length) + ' نتيجة</p>');
     }
 
     renderNextChunk();
@@ -1226,19 +1209,6 @@ function selectSurah(surahIndex) {
     const buttons = document.querySelectorAll('#nav .surah');
     for (let i = 0; i < buttons.length; i++) {
         buttons[i].classList.toggle('is-active', i === surahIndex);
-    }
-
-    // Refresh the results based on the selected surah
-    refreshSearchResults();
-}
-
-// Reset the search to search the entire Quran
-function clearSurahSelection() {
-    selectedSurah = null;  // Clear the selected surah
-
-    const buttons = document.querySelectorAll('#nav .surah');
-    for (let i = 0; i < buttons.length; i++) {
-        buttons[i].classList.remove('is-active');
     }
 }
 
