@@ -11,7 +11,7 @@
         QuranText/Translations/         everything else
 
     Files that are already on disk are kept. When the downloads are done the
-    script rewrites QuranText/catalog.json. index.js reads that file to fill
+    script rewrites QuranText/catalog.json. library.js reads that file to fill
     its tafsir and translation pickers, so the app only ever offers files that
     really exist.
 

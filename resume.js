@@ -6,7 +6,9 @@
  * start_url), so on a load without a position in the address bar the stored
  * view decides which page is really shown: the installed app comes back on
  * the view the reader was using, and the two views can hand each other the
- * verse the reader is on.
+ * verse the reader is on. A tab of the app that is pressed before the page
+ * has filled in its place says ?tab, which is as deliberate as a verse: that
+ * page is opened, at the stored place.
  *
  * One key holds everything, under localStorage['quran-last']:
  *
@@ -49,9 +51,14 @@
         }
     }
 
-    /* Forgets the position but keeps the view (the reader's Clear button). */
+    /* Forgets the position but keeps the view. */
     function forget(view) {
         remember(view, null);
+    }
+
+    /* A verse or a tab in the address bar was asked for, never redirected. */
+    function deliberate() {
+        return /[?&](surah=|page=|tab\b)/.test(location.search);
     }
 
     function launch(view) {
@@ -60,15 +67,14 @@
             /* first visit (nothing stored): the mushaf is the default view —
                a bare load of the reader hands over to it; an explicit
                ?surah= open or a #page anchor is deliberate and stays */
-            if (view === 'index' && !/[?&]surah=/.test(location.search) && !location.hash) {
+            if (view === 'index' && !deliberate() && !location.hash) {
                 location.replace('index2.html');
             }
             return;
         }
 
         if (view === 'index') {
-            /* ?surah= in the address bar is a deliberate open, never redirected. */
-            if (/[?&]surah=/.test(location.search)) return;
+            if (deliberate()) return;
             if (stored.view === 'index2' && stored.page) {
                 location.replace('index2.html#p' + stored.page);
             }
@@ -77,7 +83,7 @@
 
         /* The mushaf is only opened on purpose: #p/#s in the address bar or a
          * ?surah= from the reader. A bare load is an app start. */
-        if (location.hash || /[?&]surah=/.test(location.search)) return;
+        if (location.hash || deliberate()) return;
         if (stored.view === 'index' && stored.surah) {
             location.replace('index.html?surah=' + stored.surah
                 + (stored.ayah ? '&ayah=' + stored.ayah : ''));

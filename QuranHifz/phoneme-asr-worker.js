@@ -20,6 +20,7 @@
  *        {type:'phonemes', id, audio: Float32Array(16000 Hz)}
  *        {type:'stream', action:'start'|'audio'|'end'|'flush', audio?}
  *   out: {type:'status', message} | {type:'ready', model}
+ *        {type:'progress', loaded, total}   bytes of the model file, on its download
  *        {type:'phonemes', id, units, unitIds, margins, ms, seconds}
  *        {type:'stream-units', unitIds, units, margins} | {type:'stream-end'}
  *        {type:'error', message}
@@ -292,57 +293,108 @@ function require_ort() {
     ortLoaded = true;
 }
 
-function loadOne(modelId) {
-    var model = MODELS[modelId];
-    var localBase = new URL(model.dir, self.location.href).href;
-    var bases = [localBase].concat(MIRROR_BASES);
+/* ---------- the files of a model ----------
+ * Fetched here and not by ort, so that the page can show how much has arrived.
+ * They are kept on the device under the address they would have on the site,
+ * wherever they came from: the second time needs no network. */
 
-    var open = function (base) {
-        return fetch(base + 'tokens.txt').then(function (r) {
-            if (!r.ok) {
-                throw new Error('tokens.txt HTTP ' + r.status);
-            }
-            return r.text();
-        }).then(function (text) {
-            id2piece = {};
-            BLANK = 250;
-            text.split('\n').filter(Boolean).forEach(function (line) {
-                var sp = line.lastIndexOf(' ');
-                var piece = line.slice(0, sp);
-                var id = Number(line.slice(sp + 1));
-                id2piece[id] = piece;
-                if (piece === '<blank>') {
-                    BLANK = id;
-                }
-            });
-            setStatus('الرموز جاهزة (' + (model.label || modelId) + ') — إنشاء جلسة ORT…');
-            return ort.InferenceSession.create(base + model.file, { executionProviders: ['wasm'] });
-        }).then(function (created) {
-            session = created;
-            ACTIVE = { snipEdges: model.snipEdges, filters: melFilters(model.highFreq), highFreq: model.highFreq };
-            return warmupRun();
-        });
-    };
+var STORE = 'quran-asr';
 
-    var attemptBase = function (index) {
-        if (index >= bases.length) {
-            return Promise.reject(new Error('تعذّر جلب ملفات النموذج (' + (model.label || modelId) + ')'));
+function openStore() {
+    return self.caches ? caches.open(STORE).catch(function () { return null; }) : Promise.resolve(null);
+}
+
+/** One file from one source. A source is a base address, or null for the
+ *  copy on the device. */
+async function readFile(store, key, source, file, onProgress) {
+    if (!source) {
+        var kept = store && await store.match(key);
+        if (!kept) {
+            throw new Error(file + ' is not on the device');
         }
-        return open(bases[index]).catch(function (error) {
+        return new Uint8Array(await kept.arrayBuffer());
+    }
+    var response = await fetch(source + file);
+    /* a host that lacks the file may answer with its main page */
+    if (!response.ok || /text\/html/.test(response.headers.get('content-type') || '')) {
+        throw new Error(file + ' HTTP ' + response.status);
+    }
+    var keeping = store ? store.put(key, response.clone()).catch(function () { /* no room: used, not kept */ }) : null;
+    var bytes = await receive(response, onProgress);
+    await keeping;
+    return bytes;
+}
+
+async function receive(response, onProgress) {
+    var total = Number(response.headers.get('content-length')) || 0;
+    if (!onProgress || !total || !response.body) {
+        return new Uint8Array(await response.arrayBuffer());
+    }
+    var bytes = new Uint8Array(total);
+    var reader = response.body.getReader();
+    var length = 0;
+    for (;;) {
+        var part = await reader.read();
+        if (part.done) {
+            return bytes.subarray(0, length);
+        }
+        if (length + part.value.length > bytes.length) {     /* sent compressed: the length was of that */
+            var larger = new Uint8Array((length + part.value.length) * 2);
+            larger.set(bytes);
+            bytes = larger;
+        }
+        bytes.set(part.value, length);
+        length += part.value.length;
+        onProgress(Math.min(length, total), total);
+    }
+}
+
+function readTokens(text) {
+    id2piece = {};
+    BLANK = 250;
+    text.split('\n').filter(Boolean).forEach(function (line) {
+        var sp = line.lastIndexOf(' ');
+        var piece = line.slice(0, sp);
+        var id = Number(line.slice(sp + 1));
+        id2piece[id] = piece;
+        if (piece === '<blank>') {
+            BLANK = id;
+        }
+    });
+}
+
+async function loadOne(modelId) {
+    var model = MODELS[modelId];
+    var label = model.label || modelId;
+    var site = new URL(model.dir, self.location.href).href;
+    var sources = [null, site].concat(MIRROR_BASES);
+    var store = await openStore();
+    var reason = null;
+    var reported = 0;
+    var onProgress = function (loaded, total) {
+        if (loaded === total || loaded - reported > total / 200) {
+            reported = loaded;
+            self.postMessage({ type: 'progress', loaded: loaded, total: total });
+        }
+    };
+    for (var i = 0; i < sources.length; i += 1) {
+        try {
+            readTokens(new TextDecoder().decode(await readFile(store, site + 'tokens.txt', sources[i], 'tokens.txt')));
+            reported = 0;
+            var bytes = await readFile(store, site + model.file, sources[i], model.file, onProgress);
+            setStatus('الرموز جاهزة (' + label + ') — إنشاء جلسة ORT…');
+            session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
+            ACTIVE = { snipEdges: model.snipEdges, filters: melFilters(model.highFreq), highFreq: model.highFreq };
+            await warmupRun();
+            activeId = modelId;
+            return modelId;
+        } catch (error) {
             session = null;
             ACTIVE = null;
-            if (index + 1 < bases.length) {
-                setStatus('ملفات ' + (model.label || modelId) + ' غير موجودة مع الموقع — الجلب من مرآة المشروع على Hugging Face…');
-                return attemptBase(index + 1);
-            }
-            throw error;
-        });
-    };
-
-    return attemptBase(0).then(function () {
-        activeId = modelId;
-        return modelId;
-    });
+            reason = error;     /* the next source replaces the copy on the device */
+        }
+    }
+    throw new Error('تعذّر جلب ملفات النموذج (' + label + '): ' + ((reason && reason.message) || reason));
 }
 
 function loadModel(requestedId) {

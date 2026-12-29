@@ -1,12 +1,11 @@
 /**
- * Shared PWA glue for the app pages (reader, mushaf, memorisation):
+ * Shared PWA glue for the three pages of the app:
  *
  *   - registers sw.js, which makes the app installable and keeps it working
  *     offline (see sw.js for what is cached and when);
- *   - adds a "تثبيت التطبيق" button to the tools menu on browsers that offer
- *     their own install prompt (Chromium, Android/desktop). On iOS the app
- *     installs through Safari's Share > Add to Home Screen, and this button
- *     simply never appears.
+ *   - keeps the browser's offer to install the app for the "تثبيت التطبيق"
+ *     row of the settings (Chromium, Android and desktop). On iOS the app is
+ *     installed from the share menu of the browser, and the row says how.
  */
 (function () {
     'use strict';
@@ -31,60 +30,54 @@
     }
 
     /* -----------------------------------------------------------------------
-       Install button
+       Install
     ----------------------------------------------------------------------- */
 
-    var deferredPrompt = null;   // the browser's offer, kept until clicked
-    var button = null;
+    var offer = null;   // the browser's own offer, kept until it is used
 
-    function isInstalled() {
+    function installed() {
         return window.matchMedia('(display-mode: standalone)').matches
             || window.navigator.standalone === true;
     }
 
-    function buildButton() {
-        var element = document.createElement('button');
-        element.id = 'install-button';
-        element.className = 'btn';
-        element.type = 'button';
-        element.title = 'تثبيت التطبيق على الجهاز';
-        element.setAttribute('aria-label', 'تثبيت التطبيق');
-        element.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"'
-            + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-            + '<path d="M12 3v11"></path><path d="m8 10 4 4 4-4"></path>'
-            + '<path d="M4 17v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1"></path></svg>'
-            + '<span class="btn__label">تثبيت التطبيق</span>';
-
-        element.addEventListener('click', function () {
-            if (!deferredPrompt) return;
-            var prompt = deferredPrompt;
-            deferredPrompt = null;   // the offer can only be used once
-            prompt.prompt();
-            prompt.userChoice.then(hideButton);
-        });
-        return element;
+    /* An iPhone or iPad (which calls itself a Mac) installs from its share
+     * menu and makes no offer of its own. */
+    function byHand() {
+        return /iPhone|iPad|iPod/.test(navigator.userAgent)
+            || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
     }
 
-    function showButton() {
-        var tools = document.getElementById('appbar-tools');
-        if (!tools || button) return;
-        button = buildButton();
-        tools.appendChild(button);
-    }
-
-    function hideButton() {
-        if (button && button.parentNode) button.parentNode.removeChild(button);
-        button = null;
+    function tell() {
+        window.dispatchEvent(new Event('quran-install'));
     }
 
     window.addEventListener('beforeinstallprompt', function (event) {
-        event.preventDefault();   // the tools button asks when the reader is ready
-        deferredPrompt = event;
-        if (!isInstalled()) showButton();
+        event.preventDefault();   // asked for in the settings, when the reader wants it
+        offer = event;
+        tell();
     });
 
     window.addEventListener('appinstalled', function () {
-        deferredPrompt = null;
-        hideButton();
+        offer = null;
+        tell();
     });
+
+    /* For the settings (shell.js): possible() says whether to show the row,
+     * and ask() opens the browser's offer, or resolves to false where the
+     * reader has to do it by hand. */
+    window.QuranInstall = {
+        possible: function () {
+            return !installed() && (Boolean(offer) || byHand());
+        },
+        ask: function () {
+            if (!offer) return Promise.resolve(false);
+            var prompt = offer;
+            offer = null;   // it can only be used once
+            prompt.prompt();
+            return prompt.userChoice.then(function () {
+                tell();
+                return true;
+            });
+        }
+    };
 })();

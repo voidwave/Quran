@@ -40,7 +40,7 @@ if (-not (Test-Path $audioRoot)) {
 
 $reciters = @(Get-ChildItem -Directory -Path $audioRoot | Sort-Object Name | ForEach-Object {
     # The file count and the total size let the app say how big a download of
-    # that reciter is before it starts (see offline.js).
+    # that reciter is before it starts (see downloads.js).
     $files = @(Get-ChildItem -File -Path $_.FullName)
     [pscustomobject]@{
         id    = $_.Name

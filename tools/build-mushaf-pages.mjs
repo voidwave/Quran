@@ -193,7 +193,7 @@ function groupByPage(verses) {
     return { pages, texts, chapterPages };
 }
 
-/* The page index2.js draws: lines of words, plus the verses written on it. */
+/* The page page-view.js draws: lines of words, plus the verses written on it. */
 function buildPageData(pageNumber, entries, texts) {
     const lines = new Map();
     const verseKeys = new Set();

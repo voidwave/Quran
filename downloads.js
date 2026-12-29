@@ -1,22 +1,20 @@
 /**
- * "Download for offline use" - shared by index.html and index2.html.
- *
- * Adds a تنزيل button to the tools menu of both pages. It opens a small panel
- * with two downloads:
+ * Downloads for reading without a connection, in the settings of every page
+ * (QuranOffline.mount puts them there). There are two:
  *
  *   المصحف والنصوص والتفاسير  the six Quran XML files of QuranText/Quran,
- *                             every Arabic tafsir plus the ones picked in the
- *                             sources picker, the Mushaf page data with its
- *                             page fonts, the flags and the ʿUthmānic font
- *                             (about 124 MB)
+ *                             every Arabic tafsir plus the sources the reader
+ *                             has ticked, the printed pages with their fonts,
+ *                             the flags, the ʿUthmānic font and the sound
+ *                             tables of the tasmee3 (about 126 MB)
  *   التلاوة                   every recitation file of one reciter, chosen
- *                             in the panel (567 MB - 1.4 GB)
+ *                             here (567 MB - 1.4 GB)
  *
  * The files are fetched here, a few at a time, and stored straight into the
  * two caches the app reads from (quran-data / quran-audio). The recitations
- * have their own page of the site (/QuranAudio/, outside the service
- * worker's scope), so for those files this download is what fills the cache
- * the pages play from (see audio.js):
+ * are on another server (audio.3lm.org, outside the service worker's scope),
+ * so for those files this download is what fills the cache the pages play
+ * from (see audio.js):
  *
  *   - the `x-quran-offline` header tells the worker to step aside, so it does
  *     not also keep its own, trimmable copy of a file the reader asked to
@@ -43,7 +41,7 @@
     const CATALOG_URL = 'QuranText/catalog.json';
     /* The recitations live on their own page of the site; the list of their
      * reciter folders is read from there (audio.js uses the same base). */
-    const AUDIO_BASE = (window.QuranAudio && window.QuranAudio.base) || '/QuranAudio/';
+    const AUDIO_BASE = window.QuranAudio.base;
     const RECITERS_URL = AUDIO_BASE + 'reciters.json';
     const RECITER_KEY = 'quran-reciter';
     const SOURCES_KEY = 'quran-sources';
@@ -69,8 +67,7 @@
         'quran-uthmani-min.xml'
     ].map(name => 'QuranText/Quran/' + name);
 
-    const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-    const toArabic = value => String(value).replace(/[0-9]/g, digit => ARABIC_DIGITS[Number(digit)]);
+    const toArabic = window.QuranBook.digits;
 
     /* 1048576 -> "١ م.ب", 1.4 GB -> "١٫٤ ج.ب" */
     function sizeText(bytes) {
@@ -80,7 +77,8 @@
         return toArabic(Math.max(1, Math.round(bytes / 1048576))) + ' م.ب';
     }
 
-    function getJson(url) {
+    function getJson(file) {
+        const url = absolute(file);
         return fetch(url, { cache: 'no-cache' }).then(response => {
             if (!response.ok) throw new Error('HTTP ' + response.status + ' ' + url);
             return response.json();
@@ -153,6 +151,8 @@
         }
         if (manifest.surahNamesFont) files.add(manifest.surahNamesFont);
         files.add('fonts/uthmanic_hafs_v22.ttf');
+        /* The sounds of the words, which the tasmee3 listens for. */
+        for (const chapter of manifest.chapters || []) files.add('QuranText/QuranPhonemes/' + chapter.id + '.json');
 
         return Array.from(files);
     }
@@ -179,7 +179,8 @@
      * Storing, announcing and removing
      * ----------------------------------------------------------------------- */
 
-    const absolute = file => new URL(file, document.baseURI).href;
+    /* The paths start at the root of the app, whichever page is open. */
+    const absolute = file => window.QuranBook.url(file);
 
     /* The files of a list that the cache already holds. */
     async function cachedCount(cacheName, files) {
@@ -221,6 +222,7 @@
     async function download(job, files) {
         if (job.running) return;
         job.running = true;
+        job.state = 'running';
         job.cancel = false;
         job.error = '';
         job.done = 0;
@@ -229,6 +231,7 @@
         job.missing = 0;   // not on the server (a hole in a recitation)
         job.bytes = 0;
         job.total = files.length;
+        render();
 
         const cache = await caches.open(job.cache);
         let pin = [];    // [key, bytes] stored by this run
@@ -343,7 +346,7 @@
             kept: 0,
             bytes: 0,
             error: '',
-            size: '≈ ١٢٤ م.ب'
+            size: '≈ ١٢٦ م.ب'
         },
         reciter: {
             cache: AUDIO_CACHE,
@@ -361,9 +364,7 @@
         }
     };
 
-    let panel = null;
-    let button = null;
-    let picker = null;
+    let host = null;              // where the settings put this
     let reciters = null;          // [{ id, name, bytes? }]
     let currentReciter = () => storedReciter();
     const rows = {};
@@ -394,15 +395,15 @@
     function stateText(job) {
         if (job.state === 'running') {
             const percent = job.total ? Math.round(job.done / job.total * 100) : 0;
-            return 'جارٍ التنزيل — ' + toArabic(job.done) + ' من ' + toArabic(job.total)
+            return 'جارٍ التنزيل: ' + toArabic(job.done) + ' من ' + toArabic(job.total)
                 + ' (' + toArabic(percent) + '٪)' + (job.bytes ? ' • ' + sizeText(job.bytes) : '');
         }
         if (job.state === 'removing') {
-            return 'جارٍ الحذف — ' + toArabic(job.done) + ' من ' + toArabic(job.total);
+            return 'جارٍ الحذف: ' + toArabic(job.done) + ' من ' + toArabic(job.total);
         }
         if (job.state === 'error') return 'تعذّر إكمال التنزيل: ' + job.error;
         if (job.state === 'done') return '✓ محفوظ بالكامل للقراءة دون اتصال';
-        if (job.have) return 'محفوظ ' + toArabic(job.have) + ' من ' + toArabic(job.total) + ' — يمكن الاستئناف';
+        if (job.have) return 'محفوظ ' + toArabic(job.have) + ' من ' + toArabic(job.total) + '، ويمكن الاستئناف';
         return 'لم يُنزَّل بعد';
     }
 
@@ -432,9 +433,9 @@
             + '<p class="offline__state"></p>'
             + '<div class="offline__bar"><i></i></div>'
             + '<div class="offline__actions">'
-            + '<button class="btn btn--primary" type="button" data-action="start">تنزيل</button>'
-            + '<button class="btn" type="button" data-action="cancel" hidden>إلغاء</button>'
-            + '<button class="btn" type="button" data-action="remove" hidden>حذف التنزيل</button>'
+            + '<button class="fill-btn is-main" type="button" data-action="start">تنزيل</button>'
+            + '<button class="fill-btn" type="button" data-action="cancel" hidden>إيقاف</button>'
+            + '<button class="fill-btn" type="button" data-action="remove" hidden>حذف التنزيل</button>'
             + '</div>';
 
         rows[name] = {
@@ -469,15 +470,13 @@
         return box;
     }
 
-    /* The reciter picker inside the panel: the one the app plays, with each
-     * folder's size when /QuranAudio/reciters.json carries it. */
+    /* The reciter picker: the one the app plays, with the size of each folder
+     * when reciters.json carries it. */
     async function buildReciterSelect(select) {
         if (!reciters) {
-            reciters = await (window.QuranAudio ? QuranAudio.reciters() : getJson(RECITERS_URL))
-                .catch(() => []);
-            if (!Array.isArray(reciters)) reciters = reciters ? [reciters] : [];
+            reciters = await window.QuranPlayer.recitersReady;
         }
-        /* Filled once: a reciter picked in the panel survives reopening it. */
+        /* Filled once: a reciter picked here survives closing the settings. */
         if (!select.dataset.ready) {
             select.dataset.ready = '1';
             const wanted = storedReciter();
@@ -499,132 +498,49 @@
         rows.reciter.size.textContent = sizeOfReciter(currentReciter());
     }
 
-    async function buildPanel() {
-        picker = document.createElement('div');
-        picker.className = 'picker offline';
-        picker.id = 'offline-picker';
+    /* Puts the two downloads into the settings, and brings what they say up to
+     * date each time they are opened: what is stored can have changed since
+     * (another tab, a download that was stopped, ...). */
+    function mount(into) {
+        if (!host) build(into);
+        if (navigator.storage && navigator.storage.estimate) {
+            navigator.storage.estimate().then(estimate => {
+                const free = (estimate.quota || 0) - (estimate.usage || 0);
+                host.querySelector('.offline__space').textContent =
+                    free > 0 ? ' المساحة المتاحة في المتصفح: ' + sizeText(free) + '.' : '';
+            }).catch(() => { });
+        }
+        buildReciterSelect(host.querySelector('select')).then(() => {
+            renderReciterSize();
+            if (!jobs.reciter.running) refresh(jobs.reciter);
+        });
+        if (!jobs.content.running) refresh(jobs.content);
+        render();
+    }
 
-        button = document.createElement('button');
-        button.type = 'button';
-        button.id = 'offline-toggle';
-        button.className = 'btn';
-        button.setAttribute('aria-expanded', 'false');
-        button.setAttribute('aria-controls', 'offline-panel');
-        button.title = 'تنزيل المحتوى للقراءة دون اتصال';
-        button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"'
-            + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-            + '<path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 19h16"></path></svg>'
-            + '<span class="btn__label">تنزيل</span>';
+    function build(into) {
+        host = into;
+        host.innerHTML = '<p class="offline__note">تُحفظ الملفات داخل المتصفح، فيعمل التطبيق بلا شبكة. '
+            + 'يمكن إيقاف التنزيل ثم استئنافه، وحذفه يعيد المساحة.<span class="offline__space"></span></p>';
 
-        panel = document.createElement('div');
-        panel.className = 'picker__panel offline__panel';
-        panel.id = 'offline-panel';
-        panel.hidden = true;
-        panel.innerHTML = '<p class="offline__title">القراءة دون اتصال</p>'
-            + '<p class="offline__note">تُحفظ الملفات داخل المتصفح، فيعمل التطبيق بلا شبكة. '
-            + 'يمكن إيقاف التنزيل ثم استئنافه، وحذفه يعيد المساحة.</p>'
-            + '<p class="offline__note offline__space"></p>';
-
-        const textRow = buildRow('content',
-            '<span class="offline__name">المصحف والنصوص والتفاسير</span>'
-            + '<span class="offline__size">' + jobs.content.size + '</span>');
+        host.appendChild(buildRow('content',
+            '<span>المصحف والنصوص والتفاسير</span><span class="offline__size">' + jobs.content.size + '</span>'));
         const reciterRow = buildRow('reciter',
             '<select class="offline__select" aria-label="اختر القارئ لتنزيل تلاوته"></select>'
             + '<span class="offline__size"></span>');
         rows.reciter.size = reciterRow.querySelector('.offline__size');
+        host.appendChild(reciterRow);
 
-        panel.appendChild(textRow);
-        panel.appendChild(reciterRow);
-
-        const select = reciterRow.querySelector('select');
-        select.addEventListener('change', () => {
+        host.querySelector('select').addEventListener('change', () => {
             renderReciterSize();
             refresh(jobs.reciter);
         });
-
-        picker.appendChild(button);
-        picker.appendChild(panel);
-
-        const tools = document.getElementById('appbar-tools');
-        if (!tools) return;
-        /* The tools menu wraps on small screens; the panel follows the picker
-         * rules of the page it is on (up in index2.html, down in index.html). */
-        tools.appendChild(picker);
-
-        const setOpen = open => {
-            panel.hidden = !open;
-            button.setAttribute('aria-expanded', open ? 'true' : 'false');
-            if (!open) return;
-            if (navigator.storage && navigator.storage.estimate) {
-                navigator.storage.estimate().then(estimate => {
-                    const free = (estimate.quota || 0) - (estimate.usage || 0);
-                    panel.querySelector('.offline__space').textContent =
-                        free > 0 ? 'المساحة المتاحة في المتصفح: ' + sizeText(free) : '';
-                }).catch(() => { });
-            }
-            buildReciterSelect(select).then(() => {
-                renderReciterSize();
-                /* What is stored can have changed since the panel was last
-                 * open (another tab, a download that was stopped, ...). */
-                if (!jobs.reciter.running) refresh(jobs.reciter);
-            });
-            if (!jobs.content.running) refresh(jobs.content);
-            render();
-        };
-
-        button.addEventListener('click', event => {
-            event.stopPropagation();
-            setOpen(panel.hidden);
-        });
-        document.addEventListener('click', event => {
-            if (!panel.hidden && !picker.contains(event.target)) setOpen(false);
-        });
-        document.addEventListener('keydown', event => {
-            if (event.key === 'Escape') setOpen(false);
-        });
-    }
-
-    /* The panel's own styles, following the page's colour variables. */
-    function addStyles() {
-        const style = document.createElement('style');
-        style.textContent = ''
-            + '.offline__panel { width: min(370px, calc(100vw - 24px)); padding: 12px; }'
-            + '.offline__title { margin: 0 0 6px; font-family: var(--font-ar); font-size: 1rem;'
-            + ' font-weight: 700; color: var(--text); }'
-            + '.offline__note { margin: 0 0 10px; color: var(--muted); font-family: var(--font-ar);'
-            + ' font-size: 0.84rem; line-height: 1.6; }'
-            + '.offline__job { padding: 10px; border: 1px solid var(--border); border-radius: 12px; }'
-            + '.offline__job + .offline__job { margin-top: 10px; }'
-            + '.offline__row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }'
-            + '.offline__name { font-family: var(--font-ar); font-size: 0.95rem; color: var(--text); }'
-            + '.offline__size { color: var(--muted); font-size: 0.78rem; white-space: nowrap; }'
-            + '.offline__state { margin: 6px 0 0; min-height: 1.3em; color: var(--muted);'
-            + ' font-family: var(--font-ar); font-size: 0.82rem; }'
-            + '.offline__bar { height: 6px; margin-top: 8px; overflow: hidden; border-radius: 999px;'
-            + ' background: var(--surface-2); }'
-            + '.offline__bar i { display: block; width: 0; height: 100%; border-radius: inherit;'
-            + ' background: var(--accent); transition: width 200ms ease; }'
-            + '.offline__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }'
-            + '.offline__actions .btn { padding: 6px 12px; font-family: var(--font-ar); font-size: 0.85rem; }'
-            + '.offline__select { flex: 1; min-width: 0; height: 34px; padding: 0 8px;'
-            + ' border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2);'
-            + ' color: var(--text); font-family: var(--font-ar); font-size: 0.88rem; }';
-        document.head.appendChild(style);
-    }
-
-    /* Offline downloads need Cache Storage and a service worker to be worth
-     * anything, so the button only appears where both exist. */
-    if ('caches' in window && 'serviceWorker' in navigator) {
-        addStyles();
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', () => buildPanel());
-        } else {
-            buildPanel();
-        }
     }
 
     /* Kept small and stable: the tests drive the downloads through this. */
     window.QuranOffline = {
+        /* Only where the browser can store files and open them offline. */
+        mount: 'caches' in window && 'serviceWorker' in navigator ? mount : null,
         jobs: jobs,
         start: (name, files) => {
             const job = jobs[name];

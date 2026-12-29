@@ -1,5 +1,6 @@
 /**
- * The recitations of the app (shared by index.html, index2.html and offline.js).
+ * The recitations of the app (shared by the pages; player.js plays them and
+ * downloads.js keeps a whole recitation for offline use).
  *
  * The audio files have their own page of the site, next to the app:
  *
@@ -113,7 +114,7 @@
 
     /* The worker's ledger drives the audio byte budget: it has to hear about
      * the files this page stored itself. Messages sent before a worker is in
-     * control are kept and flushed once one is (same pattern as offline.js). */
+     * control are kept and flushed once one is (same pattern as downloads.js). */
     var unsent = [];
 
     function announce(url, bytes) {
@@ -160,9 +161,18 @@
     var fadeOff = new WeakSet();
     var fadeOn = new WeakSet();
 
+    /* A file that comes straight from another server, without its leave to be
+     * read (CORS), sounds on its own but is silence inside the audio graph:
+     * such an element is never routed. */
+    function readable(element) {
+        return /^(blob|data):/.test(element.src)
+            || new URL(element.src, document.baseURI).origin === location.origin;
+    }
+
     function fadeGain(element) {
         var gain = fadeGains.get(element);
         if (gain || fadeOff.has(element)) return gain || null;
+        if (!readable(element)) return null;
         var Ctx = window.AudioContext || window.webkitAudioContext;
         if (!Ctx) {
             fadeOff.add(element);
