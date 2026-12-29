@@ -257,7 +257,8 @@
         if (!words.length) return;
         event.clipboardData.setData('text/plain', words.join(' '));
         event.preventDefault();
-        shell.toast('نُسخ: ' + words.join(' '));
+        shell.toast(words.length > 8 ? 'نُسخت ' + book.count(words.length, 'كلمة واحدة', 'كلمتان', 'كلمات', 'كلمة')
+            : 'نُسخ: ' + words.join(' '));
     });
 
     /* The decorated names stay invisible until their font is there; without

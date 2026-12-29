@@ -161,8 +161,13 @@
         state.pick = pick;
         if (player.state.key) player.stop();
         save();
-        const { surah, from, to } = kept.range;
-        history.replaceState(null, '', location.pathname + '?surah=' + surah + '&ayah=' + from + '&to=' + to);
+        /* Not at every step of an arrow that is held: Safari allows a page a
+         * hundred such changes in half a minute, and throws at the next. */
+        clearTimeout(setRange.timer);
+        setRange.timer = setTimeout(() => {
+            const { surah, from, to } = kept.range;
+            history.replaceState(null, '', location.pathname + '?surah=' + surah + '&ayah=' + from + '&to=' + to);
+        }, 300);
         paint();
         dressAll();
         drawSetup();

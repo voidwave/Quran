@@ -139,7 +139,7 @@
         toastTimer = setTimeout(() => {
             if (toastBox.hidePopover) toastBox.hidePopover();
             toastBox.hidden = true;
-        }, Math.max(2400, text.length * 70));
+        }, Math.min(9000, Math.max(2400, text.length * 70)));
     }
 
     /* ----------------------------------------------------------------------

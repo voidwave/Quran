@@ -81,9 +81,11 @@
     }
 
     let saving = null;
+    let turned = false;    // the address names a page that was left
 
-    function moved(turned) {
-        if (turned) {
+    function moved(other) {
+        if (other) {
+            turned = true;
             /* An ayah of a page that is no longer in view is let go, unless
              * it is being read in the sheet or recited. */
             if (state.key && !state.open && state.key !== player.state.key && !inPages(state.key)) {
@@ -91,8 +93,6 @@
                 state.word = null;
                 paint();
             }
-            const place = '#p' + view.page;
-            if (location.hash !== place || location.search) history.replaceState(null, '', location.pathname + place);
             shell.moved();
             if (desk.matches && !state.key) {
                 paint();
@@ -107,6 +107,10 @@
         const { key } = here();
         const [surah, ayah] = book.split(key);
         resume.remember('index2', { page: view.page, surah, ayah });
+        /* Only once the scrolling rests: Safari allows a page a hundred such
+         * changes in half a minute, and throws at the next. */
+        if (turned) history.replaceState(null, '', location.pathname + '#p' + view.page);
+        turned = false;
         shell.moved();
     }
 
