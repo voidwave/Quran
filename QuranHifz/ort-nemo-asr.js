@@ -40,10 +40,14 @@
     const BASE_URL = new URL('./', SCRIPT_SRC).href;
 
     /* True when a URL answers a HEAD request — used to pick the model source:
-       the site's own copy under tools/asr-models/, or the fallback mirror. */
+       the site's own copy under tools/asr-models/, or the fallback mirror.
+       Cloudflare Pages answers a path that is not there with the main page:
+       HTML is never a model. */
     function headOk(url) {
         return fetch(url, { method: 'HEAD' })
-            .then(function (response) { return response.ok; })
+            .then(function (response) {
+                return response.ok && !/text\/html/.test(response.headers.get('content-type') || '');
+            })
             .catch(function () { return false; });
     }
 
