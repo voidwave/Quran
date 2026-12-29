@@ -5,7 +5,8 @@
  *   المصحف والنصوص والتفاسير  the six Quran XML files of QuranText/Quran,
  *                             every Arabic tafsir plus the sources the reader
  *                             has ticked, the printed pages with their fonts,
- *                             the flags and the ʿUthmānic font (about 124 MB)
+ *                             the flags, the ʿUthmānic font and the sound
+ *                             tables of the tasmee3 (about 126 MB)
  *   التلاوة                   every recitation file of one reciter, chosen
  *                             here (567 MB - 1.4 GB)
  *
@@ -150,6 +151,8 @@
         }
         if (manifest.surahNamesFont) files.add(manifest.surahNamesFont);
         files.add('fonts/uthmanic_hafs_v22.ttf');
+        /* The sounds of the words, which the tasmee3 listens for. */
+        for (const chapter of manifest.chapters || []) files.add('QuranText/QuranPhonemes/' + chapter.id + '.json');
 
         return Array.from(files);
     }
@@ -343,7 +346,7 @@
             kept: 0,
             bytes: 0,
             error: '',
-            size: '≈ ١٢٤ م.ب'
+            size: '≈ ١٢٦ م.ب'
         },
         reciter: {
             cache: AUDIO_CACHE,

@@ -1,35 +1,37 @@
 /**
- * Service worker for the Quran app (index.html + index2.html).
+ * Service worker for the Quran app (index.html, index2.html and
+ * QuranHifz/memorize.html).
  *
  * The app is fully static, so after the first visit it can run offline:
  *
- *   shell   The two pages, their scripts (including the shared resume.js that
- *           remembers the reader's place), the manifest and the icons. Served
- *           from the cache and refreshed in the background; the pages
- *           themselves are checked against the network first (with a short
- *           deadline), so a new deploy lands immediately while an offline
- *           reader still opens without waiting.
+ *   shell   The three pages, their styles and scripts, the manifest and the
+ *           icons. Served from the cache and refreshed in the background. A
+ *           page that opens the app is checked against the network first (with
+ *           a short deadline), so a new deploy lands immediately while an
+ *           offline reader still opens without waiting; going from one page of
+ *           the app to another never waits.
  *   data    The Quran text, the mushaf page data and the fonts. Captured on
  *           demand and kept under a byte budget, oldest files evicted first.
  *   audio   The recitation files. They live on the audio page of the site
- *           (/QuranAudio/, outside this worker's scope), so the pages cache
- *           and serve them themselves (audio.js) under the same byte budget
- *           — the audio-stored messages below keep that budget counting.
+ *           (outside this worker's scope), so the pages cache and serve them
+ *           themselves (audio.js) under the same byte budget; the audio-stored
+ *           messages below keep that budget counting.
  *   fonts   The Google fonts the pages link (best effort, tiny cache).
  *
  * The reader can also download whole sections for offline use (see
- * offline.js): those files are fetched and stored by the page itself and are
+ * downloads.js): those files are fetched and stored by the page itself and are
  * pinned in the ledger here, so the byte budgets below and their oldest-first
  * eviction only ever touch what this worker cached by itself.
  *
  * A hard reload (Ctrl+Shift+R) sends every request to the network and
  * refreshes the cached copy, so it is also the way to pick up a data rebuild.
  *
- * Bump VERSION when the caching rules below change: the previous shell cache
- * is deleted on activate. The data/audio caches survive version bumps.
+ * Bump VERSION when the caching rules below or the list of files change: the
+ * previous shell cache is deleted on activate. The data/audio caches survive
+ * version bumps.
  */
 
-const VERSION = 'v29';
+const VERSION = 'v30';
 
 const SHELL_CACHE = 'quran-shell-' + VERSION;
 const DATA_CACHE = 'quran-data';
@@ -40,25 +42,30 @@ const META_CACHE = 'quran-meta';
 
 /* The app shell: small files that must be there for a cold offline start. */
 const SHELL_FILES = [
-    './',
     'index.html',
     'index2.html',
-    'index.js',
-    'index2.js',
-    'pwa.js',
+    'app.css',
     'resume.js',
+    'book.js',
     'audio.js',
-    'offline.js',
+    'player.js',
+    'shell.js',
+    'library.js',
+    'page-view.js',
+    'mushaf.js',
+    'tafseer.js',
+    'pwa.js',
+    'downloads.js',
     'QuranHifz/memorize.html',
-    'QuranHifz/memorize.js',
+    'QuranHifz/tasmee.js',
+    'QuranHifz/ear.js',
     'QuranHifz/memorize-core.js',
     'QuranHifz/memorize-asr.js',
-    'QuranHifz/memorize-asr-worker.js',
+    'QuranHifz/phoneme-check.js',
+    'QuranHifz/phoneme-asr-worker.js',
     'QuranHifz/quran-gop.js',
     'QuranHifz/ort-nemo-asr.js',
     'QuranHifz/ort-nemo-asr-worker.js',
-    'QuranHifz/phoneme-check.js',
-    'QuranHifz/phoneme-asr-worker.js',
     'manifest.webmanifest',
     'icons/icon-192.png',
     'icons/icon-512.png',
@@ -76,34 +83,16 @@ const BUDGETS = {
     [AUDIO_CACHE]: AUDIO_MAX_BYTES
 };
 
-/* Path suffixes that belong to the shell rather than to the data. */
-const SHELL_SUFFIXES = [
-    '/index.html',
-    '/index2.html',
-    '/index.js',
-    '/index2.js',
-    '/pwa.js',
-    '/resume.js',
-    '/audio.js',
-    '/offline.js',
-    '/QuranHifz/memorize.html',
-    '/QuranHifz/memorize.js',
-    '/QuranHifz/memorize-core.js',
-    '/QuranHifz/memorize-asr.js',
-    '/QuranHifz/memorize-asr-worker.js',
-    '/QuranHifz/quran-gop.js',
-    '/QuranHifz/ort-nemo-asr.js',
-    '/QuranHifz/ort-nemo-asr-worker.js',
-    '/QuranHifz/phoneme-check.js',
-    '/QuranHifz/phoneme-asr-worker.js',
-    '/manifest.webmanifest',
-    '/icons/icon-192.png',
-    '/icons/icon-512.png',
-    '/icons/icon-maskable-512.png',
-    '/icons/apple-touch-icon.png'
-];
+const ROOT = new URL('./', self.location.href).href;
 
-const isShellPath = pathname => pathname === '/' || SHELL_SUFFIXES.some(suffix => pathname.endsWith(suffix));
+/* The shell file an address of the app stands for, or null. A page answers to
+ * more than one: "./" is index.html, and some hosts drop the ending of a
+ * page's address ("index2" for index2.html). */
+function shellFile(url) {
+    if (!url.startsWith(ROOT)) return null;
+    const name = url.slice(ROOT.length).replace(/[?#].*$/, '') || 'index.html';
+    return [name, name + '.html'].find(file => SHELL_FILES.includes(file)) || null;
+}
 
 /* How long a freshness check waits for the server before the cached copy
  * answers instead. A connection that is down but not reported as such (a
@@ -118,16 +107,34 @@ const DEAD_NETWORK_GRACE_MS = 10000;
 let lastNetworkFailure = 0;
 
 /* Cache keys drop the query string, so "index.html?surah=18" and
- * "index.html" share one stored copy. */
+ * "index.html" share one stored copy, and so do all addresses of a page. On
+ * another site (the Google fonts) the query says which file it is. */
 function cleanUrl(url) {
+    const file = shellFile(url);
+    if (file) return ROOT + file;
     const parsed = new URL(url);
     parsed.hash = '';
+    if (parsed.origin === self.location.origin) parsed.search = '';
     return parsed.href;
 }
 
-function cacheNameFor(pathname) {
-    if (pathname.endsWith('.mp3')) return AUDIO_CACHE;
-    return isShellPath(pathname) ? SHELL_CACHE : DATA_CACHE;
+function cacheNameFor(url) {
+    if (shellFile(url)) return SHELL_CACHE;
+    return new URL(url).pathname.endsWith('.mp3') ? AUDIO_CACHE : DATA_CACHE;
+}
+
+/* A page that was reached through a redirect may not be handed to a
+ * navigation as it is: browsers refuse it. */
+async function unredirected(response) {
+    if (!response.redirected) return response;
+    return new Response(await response.blob(), { status: response.status, headers: response.headers });
+}
+
+/* Some hosts answer for a file that is missing with the main page. It must
+ * not be kept in the place of a script or of a page of the mushaf. */
+function isWhatItSays(url, response) {
+    const page = /\.html$/.test(cleanUrl(url));
+    return page === /text\/html/.test(response.headers.get('content-type') || '');
 }
 
 /* --------------------------------------------------------------------------
@@ -144,7 +151,9 @@ async function precache() {
      * one by one and the misses are only logged. */
     await Promise.all(SHELL_FILES.map(async file => {
         try {
-            await cache.add(new Request(file, { cache: 'reload' }));
+            const response = await fetch(new Request(file, { cache: 'reload' }));
+            if (!response.ok || !isWhatItSays(ROOT + file, response)) throw new Error('HTTP ' + response.status);
+            await cache.put(ROOT + file, await unredirected(response));
         } catch (error) {
             console.warn('[sw] could not precache ' + file, error);
         }
@@ -159,6 +168,10 @@ self.addEventListener('activate', event => {
                 await caches.delete(name);
             }
         }
+        /* An older version of this worker did not know the new files of the
+         * shell and kept them among the data. */
+        const data = await caches.open(DATA_CACHE);
+        await Promise.all((await data.keys()).filter(request => shellFile(request.url)).map(request => data.delete(request)));
         await self.clients.claim();
     })());
 });
@@ -171,7 +184,7 @@ self.addEventListener('fetch', event => {
     const request = event.request;
     if (request.method !== 'GET') return;
 
-    /* A file the reader is downloading for offline use (offline.js): the page
+    /* A file the reader is downloading for offline use (downloads.js): the page
      * stores it itself and pins it, so this worker must not also keep its own,
      * trimmable copy under the same key. */
     if (request.headers.get('x-quran-offline')) return;
@@ -201,10 +214,13 @@ self.addEventListener('fetch', event => {
     }
 
     /* A reload or a no-cache fetch wants the newest copy: go to the network,
-     * but only for as long as it answers in time. Pages are handled the same
-     * way, so a new deploy lands on the next visit. */
-    if (request.mode === 'navigate' || request.cache === 'reload' || request.cache === 'no-cache') {
-        respondFreshFirst(event, cacheNameFor(url.pathname));
+     * but only for as long as it answers in time. A page that opens the app is
+     * handled the same way, so a new deploy lands on the next visit. Going
+     * from one page of the app to another is not a visit: the page is there at
+     * once, and refreshed behind it. */
+    const inside = request.mode === 'navigate' && request.referrer.startsWith(ROOT);
+    if ((request.mode === 'navigate' && !inside) || request.cache === 'reload' || request.cache === 'no-cache') {
+        respondFreshFirst(event, cacheNameFor(request.url));
         return;
     }
 
@@ -213,14 +229,14 @@ self.addEventListener('fetch', event => {
         return;
     }
 
-    respondStaleWhileRevalidate(event, cacheNameFor(url.pathname));
+    respondStaleWhileRevalidate(event, cacheNameFor(request.url));
 });
 
 /* Serve what is cached and refresh it in the background for the next visit. */
 function respondStaleWhileRevalidate(event, cacheName) {
     event.respondWith((async () => {
         const cache = await caches.open(cacheName);
-        const cached = await cache.match(event.request, { ignoreSearch: true });
+        const cached = await cache.match(cleanUrl(event.request.url));
         const refresh = fetchAndStore(cacheName, event.request);
         if (cached) {
             /* The refresh must not delay the cached copy; the waitUntil keeps
@@ -241,8 +257,8 @@ function respondStaleWhileRevalidate(event, cacheName) {
 function respondFreshFirst(event, cacheName) {
     const request = event.request;
     event.respondWith((async () => {
-        const cached = await caches.match(request, { ignoreSearch: true })
-            || (request.mode === 'navigate' ? await caches.match('index.html') : null);
+        const cached = await (await caches.open(cacheName)).match(cleanUrl(request.url))
+            || (request.mode === 'navigate' ? await (await caches.open(SHELL_CACHE)).match(ROOT + 'index.html') : null);
 
         const network = fetchAndStore(cacheName, request);
         if (!cached) return network;
@@ -267,7 +283,10 @@ function respondFreshFirst(event, cacheName) {
 async function fetchAndStore(cacheName, request) {
     let response;
     try {
-        response = await fetch(request);
+        /* A redirect of a page is followed here, and the page itself is kept. */
+        response = request.mode === 'navigate'
+            ? await unredirected(await fetch(request.url, { cache: request.cache === 'reload' ? 'reload' : 'no-cache' }))
+            : await fetch(request);
     } catch (error) {
         /* Remember the failure so the next cached copy does not wait for the
          * same timeout again (see DEAD_NETWORK_GRACE_MS). */
@@ -279,7 +298,7 @@ async function fetchAndStore(cacheName, request) {
         /* Opaque responses cannot be read or measured; store as they are. */
         const cache = await caches.open(cacheName);
         await cache.put(cleanUrl(request.url), response.clone());
-    } else if (response.status === 200) {
+    } else if (response.status === 200 && (new URL(request.url).origin !== self.location.origin || isWhatItSays(request.url, response))) {
         await storeResponse(cacheName, request, response.clone());
     }
     return response;
@@ -287,11 +306,12 @@ async function fetchAndStore(cacheName, request) {
 
 /* --------------------------------------------------------------------------
    Recitation audio
-   The live audio page (/QuranAudio/) lies outside this worker's scope, so
-   those requests never reach this handler; the pages cache and serve those
-   files themselves (audio.js, reporting through the audio-stored messages).
-   This path still serves any audio that does land in scope — an old cached
-   URL, a local copy under the app folder.   -------------------------------------------------------------------------- */
+   The live audio page lies outside this worker's scope, so those requests
+   never reach this handler; the pages cache and serve those files themselves
+   (audio.js, reporting through the audio-stored messages). This path still
+   serves any audio that does land in scope: an old cached URL, a local copy
+   under the app folder.
+   -------------------------------------------------------------------------- */
 
 async function audioResponse(request) {
     const key = cleanUrl(request.url);
@@ -397,7 +417,7 @@ function noteStored(cacheName, key, bytes) {
 }
 
 /* --------------------------------------------------------------------------
-   The reader's own downloads (see offline.js)
+   The reader's own downloads (see downloads.js)
 
    The page fetches those files itself - marked with the x-quran-offline header
    the fetch handler steps aside for - and stores them in the data/audio
