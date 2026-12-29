@@ -1,0 +1,2098 @@
+/* ----------------------------------------------------------------------------
+ * The look of the three pages: the mushaf (index2.html), the tafseer
+ * (index.html) and the tasmee3 (QuranHifz/memorize.html).
+ *
+ *   tokens     the light and the night colours, as custom properties
+ *   shell      the bar with the address pill, the dock with the three tabs,
+ *              the player, the tip and the toast
+ *   dialogs    go to, settings, sources
+ *   page       the printed page: lines, words, bands, banners, bookmarks
+ *   ayah       the sheet (phones) or side panel (wide windows) of one ayah
+ *   tafseer    the reading list of the tafseer page
+ *   tasmee3    setup, reciting and the result
+ *
+ * There are two layouts. Up to 900px (and on very low windows) the tabs float
+ * in a dock at the bottom left; above it they sit in the bar at the top and a
+ * side panel stands beside the page. The scripts read the same media query
+ * (QuranShell.desk), so the two can never disagree.
+ * ------------------------------------------------------------------------- */
+
+@font-face {
+    font-family: 'Uthmanic';
+    src: url('fonts/uthmanic_hafs_v22.ttf') format('truetype');
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Amiri Quran';
+    src: url('https://fonts.gstatic.com/s/amiriquran/v19/_Xmo-Hk0rD6DbUL4_vH8Zp5v5i2ssg.woff2') format('woff2');
+    font-display: swap;
+}
+
+/* The decorated surah names: a ligature font, "018" is the name of surah 18. */
+@font-face {
+    font-family: 'surahnames';
+    src: url('fonts/mushaf/sura_names.woff2') format('woff2');
+    font-display: block;
+}
+
+/* ---------------------------------------------------------------- tokens */
+
+:root {
+    color-scheme: light;
+    --paper: #FBF6E9;
+    --sheet: #FFFFFF;
+    --ink: #1C1A14;
+    --text: #17211F;
+    --dim: #4A5651;
+    --mute: #5E6B65;
+    --line: rgba(28, 35, 31, .13);
+    --line2: rgba(28, 35, 31, .3);
+    --fill: #F3F2EC;
+    --gold: #8C671A;
+    --ongold: #FFFFFF;
+    --goldink: #7A5914;
+    --band: #F1DFAF;
+    --band2: #FAF0D6;
+    --sel: #FBF1D9;
+    --ground: #EBE4D3;
+    --word: #E3C67C;
+    --dock: #17211F;
+    --ondock: #D5DDD8;
+    --dockgold: #F2D28C;
+    --dockon: rgba(242, 210, 140, .16);
+    --bar: #E3D9C0;
+    --red: #A5352A;
+    --onred: #FFFFFF;
+    --redbg: #FBE9E4;
+    --blue: #24577F;
+    --bluebg: #E1EDF6;
+    --sw: #8B9691;
+    --rule: #8C671A;
+    --spine: rgba(110, 86, 30, .13);
+    --spine2: rgba(110, 86, 30, .3);
+
+    --ui: 'Noto Naskh Arabic', 'Segoe UI', Tahoma, serif;
+    --latin: Inter, system-ui, sans-serif;
+    --quran: 'Amiri Quran', 'Uthmanic', 'Noto Naskh Arabic', serif;
+    --uthmani: 'Uthmanic', 'Amiri Quran', serif;
+
+    /* The bar, and how far the dock keeps from the bottom edge. */
+    --top: calc(62px + env(safe-area-inset-top, 0px));
+    --low: max(12px, env(safe-area-inset-bottom, 0px));
+    /* The size of the tafsir and translations, set in the settings. */
+    --reading: 1;
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #121918;
+    --sheet: #1D2725;
+    --ink: #ECE4D0;
+    --text: #E9EFEC;
+    --dim: #B9C5C1;
+    --mute: #9BA8A3;
+    --line: rgba(255, 255, 255, .12);
+    --line2: rgba(255, 255, 255, .32);
+    --fill: #28332F;
+    --gold: #E2BE6A;
+    --ongold: #1B1508;
+    --goldink: #E9CB82;
+    --band: #4A3F22;
+    --band2: #2C2B1F;
+    --sel: #20251E;
+    --ground: #0A0F0E;
+    --word: #6B5826;
+    --dock: #2A3633;
+    --bar: #323D39;
+    --red: #F3A698;
+    --onred: #2A0F0A;
+    --redbg: #43251F;
+    --blue: #A3CBEE;
+    --bluebg: #1F3345;
+    --sw: #6E7B76;
+    --rule: #C9A75B;
+    --spine: rgba(0, 0, 0, .28);
+    --spine2: rgba(0, 0, 0, .6);
+}
+
+/* ------------------------------------------------------------------ base */
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-top: var(--top);
+    background: var(--paper);
+}
+
+/* A page of the mushaf that fits the screen settles into place by itself. */
+html.snap {
+    scroll-snap-type: y proximity;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding-top: var(--top);
+    background: var(--paper);
+    color: var(--text);
+    font-family: var(--ui);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input {
+    font-family: inherit;
+}
+
+button {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+button:disabled {
+    cursor: default;
+    opacity: .45;
+}
+
+h1,
+h2,
+p {
+    margin: 0;
+}
+
+a {
+    color: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid #B98A2B;
+    outline-offset: 2px;
+}
+
+mark {
+    border-radius: 5px;
+    background: var(--band);
+    color: inherit;
+}
+
+.ic {
+    flex: none;
+    display: block;
+}
+
+/* Real text that only screen readers and search engines meet. */
+.sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* The button that shows play or pause, whichever the next press does. */
+.is-playing > .ic--play,
+.ic--pause {
+    display: none;
+}
+
+.is-playing > .ic--pause {
+    display: block;
+}
+
+.ltr {
+    direction: ltr;
+    text-align: left;
+    font-family: var(--latin);
+}
+
+@keyframes rise {
+    from {
+        transform: translateY(36px);
+    }
+}
+
+@keyframes settle {
+    from {
+        transform: scale(.98);
+    }
+}
+
+@keyframes level {
+    from {
+        transform: scaleY(.35);
+    }
+
+    to {
+        transform: scaleY(1);
+    }
+}
+
+/* ----------------------------------------------------------------- shell */
+
+.top {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 30;
+    height: var(--top);
+    padding: env(safe-area-inset-top, 0px) 12px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--paper);
+}
+
+/* The address: where the reader is, and the way to anywhere else. */
+.pill {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--sheet);
+    color: var(--text);
+    text-align: right;
+}
+
+.pill .ic {
+    color: var(--goldink);
+}
+
+.pill b {
+    font-size: 17px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.pill > span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--mute);
+    font-size: 13.5px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A quiet 44px button that is only an icon. */
+.icon-btn {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    color: var(--dim);
+}
+
+.icon-btn--box {
+    width: 46px;
+    height: 46px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--sheet);
+}
+
+/* The dock: the three pages and one play button, at the left like the other
+ * buttons of the app so the scrolling thumb stays clear of them. */
+.dock {
+    position: fixed;
+    left: 12px;
+    bottom: var(--low);
+    height: 64px;
+    padding: 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    border-radius: 22px;
+    background: var(--dock);
+    box-shadow: 0 8px 24px rgba(15, 22, 20, .26);
+}
+
+.dock__tab {
+    width: 74px;
+    height: 52px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border-radius: 17px;
+    color: var(--ondock);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-decoration: none;
+    touch-action: manipulation;
+}
+
+.dock__tab[aria-current="page"] {
+    background: var(--dockon);
+    color: var(--dockgold);
+}
+
+.dock__play {
+    width: 52px;
+    height: 52px;
+    margin-right: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--dockgold);
+    color: #17211F;
+}
+
+/* The player: a strip above the dock while something is recited. */
+.player {
+    position: fixed;
+    right: 12px;
+    left: 12px;
+    bottom: calc(var(--low) + 72px);
+    height: 52px;
+    padding: 0 14px 0 2px;
+    display: none;
+    align-items: center;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 17px;
+    background: var(--sheet);
+    box-shadow: 0 6px 20px rgba(15, 22, 20, .12);
+}
+
+.has-track .player {
+    display: flex;
+}
+
+.player__bar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 0;
+    height: 3px;
+    background: var(--gold);
+    transition: width .25s linear;
+}
+
+.player__main {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: right;
+}
+
+.player__disc {
+    display: none;
+}
+
+.player__text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.35;
+}
+
+.player__text b {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.player__text span {
+    overflow: hidden;
+    color: var(--mute);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.icon-btn[aria-pressed="true"] {
+    background: var(--band2);
+    color: var(--goldink);
+}
+
+.tip {
+    position: fixed;
+    right: 12px;
+    left: 12px;
+    bottom: calc(var(--low) + 76px);
+    z-index: 25;
+    min-height: 46px;
+    padding-right: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 15px;
+    background: var(--band);
+    font-size: 14.5px;
+    font-weight: 600;
+}
+
+.tip span {
+    flex: 1;
+}
+
+.tip .icon-btn {
+    color: var(--goldink);
+}
+
+.has-track .tip,
+.has-panel .tip {
+    display: none;
+}
+
+/* Messages come in under the bar, clear of the dock and the ayah sheet. The
+ * element is a manual popover where the browser has them, so a message also
+ * shows above an open dialog. */
+.toast {
+    position: fixed;
+    inset: calc(var(--top) + 10px) 24px auto;
+    z-index: 90;
+    width: fit-content;
+    max-width: min(560px, calc(100% - 48px));
+    margin: 0 auto;
+    padding: 11px 18px;
+    border: 0;
+    border-radius: 15px;
+    background: var(--dock);
+    color: #FFFFFF;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.6;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(15, 22, 20, .3);
+    pointer-events: none;
+    animation: settle .16s ease-out;
+}
+
+/* --------------------------------------------------------------- dialogs */
+
+dialog:not([open]) {
+    display: none;
+}
+
+.modal {
+    position: fixed;
+    z-index: 60;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    flex-direction: column;
+    background: var(--sheet);
+    color: var(--text);
+}
+
+.modal[open] {
+    display: flex;
+}
+
+.modal::backdrop {
+    background: rgba(15, 22, 20, .42);
+}
+
+.modal--sheet {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100% - 28px);
+    padding: 16px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+    border-radius: 26px 26px 0 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    animation: rise .26s cubic-bezier(.2, .8, .3, 1);
+}
+
+.modal__head {
+    flex: none;
+    display: flex;
+    align-items: center;
+}
+
+.modal__head h2 {
+    flex: 1;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.modal__head .icon-btn:last-child {
+    margin-left: -8px;
+}
+
+/* A field with its icon inside. */
+.field {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1.5px solid var(--gold);
+    border-radius: 15px;
+    background: var(--sheet);
+    color: var(--goldink);
+}
+
+.field--quiet {
+    flex: none;
+    height: 48px;
+    border-color: var(--line2);
+    color: var(--dim);
+}
+
+.field input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.field input::placeholder {
+    color: var(--mute);
+    opacity: 1;
+}
+
+.field input::-webkit-search-cancel-button {
+    display: none;
+}
+
+/* A choice between two to four short words. */
+.seg {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 14px;
+    background: var(--fill);
+}
+
+.seg button {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    padding: 0 4px;
+    border-radius: 11px;
+    color: var(--dim);
+    font-size: 14.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.seg button[aria-pressed="true"] {
+    background: var(--sheet);
+    color: var(--text);
+    font-weight: 700;
+    box-shadow: 0 1px 4px rgba(15, 22, 20, .18);
+}
+
+html[data-theme="dark"] .seg button[aria-pressed="true"] {
+    background: var(--band);
+}
+
+.link-btn {
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--goldink);
+    font-size: 15px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.fill-btn {
+    height: 46px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 14px;
+    background: var(--fill);
+    color: var(--text);
+    font-size: 14.5px;
+    font-weight: 600;
+}
+
+.main-btn {
+    width: 100%;
+    min-height: 54px;
+    padding: 6px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: 18px;
+    background: var(--gold);
+    color: var(--ongold);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+/* Go to: one field and four lists. */
+.go {
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    padding-top: env(safe-area-inset-top, 0px);
+    background: var(--paper);
+    animation: settle .16s ease-out;
+}
+
+.go__top {
+    flex: none;
+    height: 62px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.go__top .link-btn {
+    padding: 0 8px;
+    font-size: 15.5px;
+}
+
+.go__body {
+    flex: 1;
+    min-height: 0;
+    padding: 4px 12px calc(28px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.go__home {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.go__back {
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-radius: 16px;
+    background: var(--band);
+    text-align: right;
+}
+
+.go__back .ic {
+    color: var(--goldink);
+}
+
+.go__back > span {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.go__back small {
+    color: var(--goldink);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.go__back b {
+    font-size: 16px;
+}
+
+.go__dice {
+    display: flex;
+    gap: 8px;
+}
+
+.go__dice .fill-btn {
+    flex: 1;
+}
+
+.surah {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.surah.is-here {
+    background: var(--band2);
+}
+
+.surah__open {
+    flex: 1;
+    min-width: 0;
+    min-height: 58px;
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: right;
+}
+
+.surah__no {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid var(--gold);
+    border-radius: 50%;
+    color: var(--goldink);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.surah__name {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.45;
+}
+
+.surah__name b {
+    font-size: 17px;
+}
+
+.surah__name span {
+    color: var(--mute);
+    font-size: 13px;
+}
+
+.surah__pick {
+    flex: none;
+    height: 44px;
+    margin-left: 4px;
+    padding: 0 12px;
+    border-radius: 12px;
+    color: var(--goldink);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.grid-title {
+    margin: 4px 4px 10px;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.ayah-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+    gap: 6px;
+}
+
+.ayah-grid button {
+    height: 46px;
+    border-radius: 13px;
+    background: var(--fill);
+    font-size: 15.5px;
+    font-weight: 500;
+}
+
+.ayah-grid .is-near {
+    background: var(--band2);
+}
+
+.ayah-grid .is-here {
+    background: var(--gold);
+    color: var(--ongold);
+    font-weight: 700;
+}
+
+.juz-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 8px;
+}
+
+.juz-grid button {
+    height: 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 15px;
+    background: var(--fill);
+}
+
+.juz-grid .is-here {
+    background: var(--band);
+}
+
+.juz-grid b {
+    font-size: 16px;
+}
+
+.juz-grid span {
+    color: var(--dim);
+    font-size: 13px;
+}
+
+.saved {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+}
+
+.saved__open {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: right;
+}
+
+.saved__open b {
+    font-size: 15.5px;
+}
+
+.saved__open span {
+    max-width: 100%;
+    overflow: hidden;
+    font-family: var(--quran);
+    font-size: 18px;
+    line-height: 1.95;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hit {
+    width: 100%;
+    min-height: 58px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+}
+
+.hit b {
+    font-size: 16px;
+}
+
+.hit small {
+    color: var(--mute);
+    font-size: 13.5px;
+}
+
+.hit__text {
+    font-family: var(--quran);
+    font-size: 19px;
+    line-height: 2;
+}
+
+.hits-count {
+    padding: 12px 8px 4px;
+    color: var(--mute);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.note {
+    margin: 24px 8px;
+    color: var(--dim);
+    font-size: 15.5px;
+    line-height: 1.8;
+}
+
+/* Settings */
+.set {
+    display: flex;
+    flex-direction: column;
+}
+
+.set__row {
+    width: 100%;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+    font-size: 16px;
+    font-weight: 600;
+    text-align: right;
+}
+
+.set__row:last-child {
+    border-bottom: 0;
+}
+
+.set__row > .ic:first-child {
+    color: var(--goldink);
+}
+
+.set__row > .ic:last-child {
+    color: var(--mute);
+}
+
+.set__row[aria-expanded="true"] > .ic:last-child {
+    transform: rotate(-90deg);
+}
+
+.set__label {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.45;
+}
+
+.set__label small {
+    color: var(--mute);
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.set__label i {
+    color: var(--mute);
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 500;
+}
+
+.set__row .seg {
+    width: 170px;
+}
+
+.set__row .fill-btn {
+    width: 46px;
+    height: 44px;
+    padding: 0;
+}
+
+.set__block {
+    padding: 12px 0 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-bottom: 1px solid var(--line);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.reciters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.reciters button {
+    min-height: 46px;
+    padding: 4px 8px;
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    font-size: 14.5px;
+    font-weight: 500;
+}
+
+.reciters button[aria-pressed="true"] {
+    border-color: var(--gold);
+    background: var(--band2);
+    font-weight: 700;
+}
+
+.switch {
+    flex: none;
+    width: 48px;
+    height: 28px;
+    padding: 3px;
+    border-radius: 14px;
+    background: var(--sw);
+}
+
+.switch::before {
+    display: block;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    transition: transform .18s;
+    content: '';
+}
+
+[aria-checked="true"] > .switch {
+    background: var(--gold);
+}
+
+[aria-checked="true"] > .switch::before {
+    transform: translateX(-20px);
+}
+
+/* Offline downloads, inside the settings. */
+.offline {
+    padding: 12px 0 14px;
+    border-bottom: 1px solid var(--line);
+}
+
+.offline__note {
+    margin-bottom: 10px;
+    color: var(--dim);
+    font-size: 13.5px;
+    line-height: 1.7;
+}
+
+.offline__job {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+}
+
+.offline__job + .offline__job {
+    margin-top: 10px;
+}
+
+.offline__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.offline__size {
+    color: var(--mute);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.offline__select {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--line2);
+    border-radius: 12px;
+    background: var(--sheet);
+    color: var(--text);
+    font: 600 15px var(--ui);
+}
+
+.offline__state {
+    min-height: 1.6em;
+    margin-top: 6px;
+    color: var(--dim);
+    font-size: 13.5px;
+}
+
+.offline__bar {
+    height: 6px;
+    margin-top: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--bar);
+}
+
+.offline__bar i {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--gold);
+    transition: width .2s;
+}
+
+.offline__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.offline__actions .fill-btn {
+    height: 44px;
+    padding: 0 16px;
+}
+
+.offline__actions .is-main {
+    background: var(--gold);
+    color: var(--ongold);
+}
+
+/* The tafsirs and translations. */
+.library {
+    height: min(700px, calc(100% - 28px));
+    padding-bottom: 0;
+    overflow: hidden;
+}
+
+.library .modal__head {
+    margin-bottom: 6px;
+}
+
+.library__list {
+    flex: 1;
+    min-height: 0;
+    margin-top: 10px;
+    padding-bottom: 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.library__list h3 {
+    margin: 18px 4px 2px;
+    color: var(--goldink);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.library__list h3:first-child {
+    margin-top: 8px;
+}
+
+.source {
+    width: 100%;
+    min-height: 54px;
+    padding: 6px 4px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+}
+
+.source__box {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--line2);
+    border-radius: 8px;
+    color: transparent;
+}
+
+.source[aria-checked="true"] .source__box {
+    border-color: var(--gold);
+    background: var(--gold);
+    color: var(--ongold);
+}
+
+.source.is-loading .source__box {
+    border-color: var(--gold) transparent;
+    border-radius: 50%;
+    background: transparent;
+    color: transparent;
+    animation: turn .8s linear infinite;
+}
+
+@keyframes turn {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
+.source__name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.45;
+}
+
+.source__name b {
+    font: 600 15.5px Inter, var(--ui);
+}
+
+.source__name small {
+    overflow: hidden;
+    color: var(--mute);
+    font: 400 12.5px Inter, var(--ui);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.source__lang {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--mute);
+    font-size: 13.5px;
+}
+
+.flag {
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px var(--line);
+}
+
+/* ------------------------------------------------------ the printed page */
+
+/* --fs is the glyph size, --lh the pitch of the fifteen lines, --row the
+ * width of a printed line; page-view.js sets the three from the window. */
+.pages {
+    position: relative;
+}
+
+.slot {
+    position: relative;
+    padding-top: var(--pad-top);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    scroll-snap-align: start;
+    background: var(--paper);
+}
+
+/* The two pages the print sets apart, al-Fatiha and the page facing it, sit in
+ * the middle of their sheet. */
+.slot--short {
+    justify-content: center;
+    padding-bottom: var(--pad-foot);
+}
+
+/* The number of the page, there before the page itself is drawn. */
+.slot::before {
+    position: absolute;
+    right: 14px;
+    bottom: calc(var(--low) + 15px);
+    min-width: 64px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--goldink);
+    font-size: 17px;
+    font-weight: 600;
+    content: attr(data-no);
+}
+
+.card {
+    position: relative;
+    width: var(--row);
+    direction: rtl;
+}
+
+.line {
+    position: relative;
+    height: var(--lh);
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: space-between;
+    color: var(--ink);
+    font-family: var(--glyphs);
+    font-size: var(--fs);
+    line-height: var(--lh);
+    white-space: nowrap;
+}
+
+/* The short lines the print sets in the middle. */
+.line--center {
+    justify-content: center;
+    gap: .13em;
+}
+
+.word {
+    position: relative;
+    z-index: 1;
+    display: block;
+    height: var(--lh);
+    border-radius: calc(var(--lh) * .2);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.word--end {
+    color: var(--goldink);
+}
+
+.word.is-open::before {
+    position: absolute;
+    inset: 7% -.05em;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--word);
+    content: '';
+}
+
+/* The page font did not arrive: the real words, in the plain Uthmanic font. */
+.card--plain .line {
+    font-size: calc(var(--fs) * .8);
+}
+
+/* On a touch screen a long press belongs to the word, not to selecting text. */
+@media (pointer: coarse) {
+    .card {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+}
+
+/* The soft band behind the ayah in hand. It is one piece from the first word
+ * to the last, so the gaps between the words are part of it. */
+.band {
+    position: absolute;
+    top: 7%;
+    height: 86%;
+    border-radius: calc(var(--lh) * .2);
+    background: var(--band);
+    pointer-events: none;
+}
+
+.band--soft {
+    background: var(--band2);
+}
+
+/* A bookmark, in the margin beside the first line of its ayah. */
+.ribbon {
+    position: absolute;
+    top: 50%;
+    right: calc(var(--rib) * -1 - 2px);
+    width: var(--rib);
+    height: calc(var(--rib) * 1.5);
+    margin-top: calc(var(--rib) * -.75);
+    color: var(--gold);
+}
+
+/* The banner that opens a surah takes two of the fifteen lines. */
+.banner {
+    position: relative;
+    height: calc(var(--lh) * 2);
+    padding: calc(var(--lh) * .1) 0;
+}
+
+.banner__box {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--fs) * .1);
+    border: 1.5px solid var(--rule);
+    border-radius: calc(var(--lh) * .24);
+    background: var(--band2);
+    color: var(--ink);
+}
+
+.banner__box::before {
+    position: absolute;
+    inset: 3px;
+    border: 1px solid var(--rule);
+    border-radius: calc(var(--lh) * .18);
+    opacity: .45;
+    pointer-events: none;
+    content: '';
+}
+
+.surah-name {
+    font-family: 'surahnames';
+    font-size: calc(var(--fs) * 1.35);
+    line-height: 1;
+    visibility: hidden;
+}
+
+.names-ready .surah-name {
+    visibility: visible;
+}
+
+.banner__basmala {
+    font-family: var(--uthmani);
+    font-size: calc(var(--fs) * .72);
+    line-height: 1.35;
+}
+
+/* Recites the surah from its first ayah, the basmala before it. */
+.banner__play {
+    position: absolute;
+    top: 50%;
+    left: 6px;
+    width: 44px;
+    height: 44px;
+    margin-top: -22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--goldink);
+}
+
+.credit {
+    padding: 26px 24px calc(var(--low) + 90px);
+    color: var(--mute);
+    font-size: 13px;
+    line-height: 1.8;
+    text-align: center;
+}
+
+/* ------------------------------------------------------------- one ayah */
+
+/* On a phone a sheet that leaves the page free to scroll and tap; its height
+ * is dragged by the handle. Beside a wide page a panel that is always there. */
+.panel {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 40;
+    height: var(--panel, 392px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 26px 26px 0 0;
+    background: var(--sheet);
+    box-shadow: 0 -6px 24px rgba(15, 22, 20, .13);
+    animation: rise .26s cubic-bezier(.2, .8, .3, 1);
+    transition: height .24s cubic-bezier(.2, .8, .3, 1);
+}
+
+.panel.is-dragged {
+    transition: none;
+}
+
+.panel__grip {
+    flex: none;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    touch-action: none;
+}
+
+.panel__grip::before {
+    width: 42px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--line2);
+    content: '';
+}
+
+.panel__head {
+    flex: none;
+    padding: 0 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.panel__title {
+    display: flex;
+    align-items: center;
+}
+
+.panel__title h2 {
+    flex: 1;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.panel__title h2 span {
+    color: var(--mute);
+    font-size: 14.5px;
+    font-weight: 500;
+}
+
+.panel__title .icon-btn:last-child {
+    margin-left: -8px;
+}
+
+.panel__body {
+    flex: 1;
+    min-height: 0;
+    padding: 14px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+/* The way on from the texts: the reading page, and the choice of sources. */
+.panel__foot {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: 20px;
+}
+
+.panel__foot button {
+    color: var(--dim);
+    font-weight: 600;
+}
+
+.acts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.act {
+    height: 58px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border-radius: 15px;
+    background: var(--fill);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    touch-action: manipulation;
+}
+
+.act.is-playing {
+    background: var(--gold);
+    color: var(--ongold);
+}
+
+.act[aria-pressed="true"] {
+    background: var(--band2);
+    color: var(--goldink);
+}
+
+.act[aria-pressed="true"] .ic {
+    fill: currentColor;
+}
+
+.tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--line);
+}
+
+.tabs button {
+    flex: 1;
+    height: 44px;
+    color: var(--mute);
+    font-size: 15.5px;
+    font-weight: 500;
+}
+
+.tabs button[aria-pressed="true"] {
+    color: var(--text);
+    font-weight: 700;
+    box-shadow: inset 0 -3px 0 -.5px var(--gold);
+}
+
+/* A tafsir or a translation. */
+.text + .text {
+    margin-top: 16px;
+}
+
+.text__name {
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--goldink);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.text__body {
+    color: var(--text);
+    font-size: calc(16.5px * var(--reading));
+    line-height: 1.95;
+    overflow-wrap: break-word;
+    text-wrap: pretty;
+}
+
+.text--wide .text__body {
+    line-height: 2.1;
+}
+
+.text[dir="ltr"] {
+    text-align: left;
+}
+
+.text[dir="ltr"] .text__name {
+    font-family: var(--latin);
+    font-size: 12.5px;
+}
+
+.text[dir="ltr"] .text__body {
+    font-family: var(--latin);
+    font-size: calc(15px * var(--reading));
+    line-height: 1.65;
+}
+
+.waiting {
+    color: var(--mute);
+    font-size: 15px;
+}
+
+.word-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 8px;
+}
+
+.word-card {
+    min-height: 92px;
+    padding: 8px 6px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border-radius: 15px;
+    background: var(--fill);
+}
+
+.word-card.is-open {
+    background: var(--band);
+}
+
+.word-card__glyph {
+    font-size: 26px;
+    line-height: 1.6;
+}
+
+.word-card__tr {
+    font: 500 12.5px/1.3 var(--latin);
+    direction: ltr;
+}
+
+.word-card__tl {
+    color: var(--mute);
+    font: 400 12px/1.3 var(--latin);
+    direction: ltr;
+}
+
+/* ------------------------------------------------------------- wide windows */
+
+@media (min-width: 901px) and (min-height: 500px) {
+    :root {
+        --top: 68px;
+        --low: 12px;
+    }
+
+    html,
+    body {
+        background: var(--ground);
+    }
+
+    .top {
+        padding: 0 24px;
+        gap: 16px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .dock {
+        position: static;
+        height: 50px;
+        padding: 0 4px;
+        border-radius: 17px;
+        box-shadow: none;
+    }
+
+    .dock__tab {
+        width: auto;
+        height: 44px;
+        padding: 0 17px;
+        flex-direction: row;
+        gap: 9px;
+        border-radius: 14px;
+        font-size: 15.5px;
+    }
+
+    .dock__play {
+        display: none;
+    }
+
+    .pill {
+        flex: 1 1 200px;
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 0 16px;
+        gap: 11px;
+    }
+
+    .pill > span {
+        font-size: 14px;
+        text-align: right;
+    }
+
+    .player,
+    .has-track .player {
+        position: relative;
+        inset: auto;
+        flex: none;
+        height: 46px;
+        padding: 0 4px;
+        display: flex;
+        border-radius: 15px;
+        box-shadow: none;
+    }
+
+    .player__main {
+        flex: none;
+        height: 44px;
+        padding: 0 4px 0 10px;
+    }
+
+    .player__disc {
+        flex: none;
+        width: 34px;
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: var(--gold);
+        color: var(--ongold);
+    }
+
+    .player__text {
+        line-height: 1.3;
+    }
+
+    .player__text b {
+        font-size: 14px;
+    }
+
+    .player__text span {
+        font-size: 12.5px;
+    }
+
+    .player .icon-btn {
+        width: 40px;
+        height: 38px;
+        border-radius: 12px;
+    }
+
+    .player__stop {
+        display: none;
+    }
+
+    .tip {
+        display: none;
+    }
+
+    .toast {
+        inset: auto 24px 30px;
+        font-size: 15px;
+    }
+
+    .modal::backdrop {
+        background: rgba(15, 22, 20, .22);
+    }
+
+    .modal--sheet {
+        inset: 76px auto auto 24px;
+        width: min(390px, calc(100% - 32px));
+        max-height: calc(100% - 100px);
+        padding: 10px 20px 12px;
+        border-radius: 20px;
+        box-shadow: 0 18px 50px rgba(15, 22, 20, .26);
+        scrollbar-width: thin;
+        animation: settle .16s ease-out;
+    }
+
+    .modal--sheet.library {
+        inset: 84px auto 24px 40px;
+        width: min(480px, calc(100% - 32px));
+        height: auto;
+        max-height: none;
+        padding: 12px 20px 0;
+    }
+
+    .library__list,
+    .go__body {
+        scrollbar-width: thin;
+    }
+
+    .go {
+        inset: 10px 0 auto;
+        width: min(620px, calc(100% - 32px));
+        height: auto;
+        max-height: calc(100% - 40px);
+        margin: 0 auto;
+        padding-top: 0;
+        border-radius: 20px;
+        background: var(--sheet);
+        box-shadow: 0 18px 50px rgba(15, 22, 20, .26);
+    }
+
+    .go__top {
+        height: auto;
+        padding: 12px 14px 10px;
+        gap: 8px;
+    }
+
+    .go__top .field {
+        height: 48px;
+    }
+
+    .go__body {
+        padding: 4px 16px 24px;
+    }
+
+    /* Two facing pages, the odd one on the right like in the print. */
+    .stage {
+        padding: 16px 24px 16px 430px;
+    }
+
+    .pages {
+        display: grid;
+        grid-template-columns: repeat(var(--cols, 1), var(--sheet-w));
+        justify-content: center;
+        row-gap: 16px;
+    }
+
+    .slot {
+        border-radius: 18px;
+        box-shadow: 0 0 0 1px var(--line);
+    }
+
+    .pages--two .slot {
+        box-shadow: none;
+        scroll-margin-top: 16px;
+    }
+
+    .pages--two .slot:nth-child(odd) {
+        border-radius: 0 18px 18px 0;
+        box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line), 0 -1px 0 var(--line);
+    }
+
+    .pages--two .slot:nth-child(even) {
+        border-radius: 18px 0 0 18px;
+        box-shadow: -1px 0 0 var(--line), 0 1px 0 var(--line), 0 -1px 0 var(--line);
+    }
+
+    /* The fold between the two. */
+    .pages--two .slot::after {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 36px;
+        pointer-events: none;
+        content: '';
+    }
+
+    .pages--two .slot:nth-child(odd)::after {
+        left: 0;
+        background: linear-gradient(90deg, var(--spine2), var(--spine) 6%, transparent);
+    }
+
+    .pages--two .slot:nth-child(even)::after {
+        right: 0;
+        background: linear-gradient(270deg, var(--spine2), var(--spine) 6%, transparent);
+    }
+
+    .slot::before {
+        right: 0;
+        left: 0;
+        bottom: 6px;
+        width: 64px;
+        margin: 0 auto;
+    }
+
+    .turn {
+        position: absolute;
+        bottom: 4px;
+        z-index: 2;
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--goldink);
+    }
+
+    .turn--back {
+        right: 8px;
+    }
+
+    .turn--on {
+        left: 8px;
+    }
+
+    /* The two arrows at the fold would do the same as those at the edges. */
+    .pages--two .slot:nth-child(odd) .turn--on,
+    .pages--two .slot:nth-child(even) .turn--back {
+        display: none;
+    }
+
+    .credit {
+        padding: 22px 430px 26px 24px;
+    }
+
+    .panel {
+        inset: calc(var(--top) + 16px) auto 16px 24px;
+        z-index: 20;
+        width: 388px;
+        height: auto;
+        padding-top: 16px;
+        border-radius: 22px;
+        box-shadow: 0 0 0 1px var(--line);
+        animation: none;
+    }
+
+    .panel__grip,
+    .panel__close {
+        display: none;
+    }
+
+    .panel__head {
+        padding: 0 20px;
+        gap: 12px;
+    }
+
+    .panel__title h2 {
+        font-size: 22px;
+    }
+
+    .panel__title h2 span {
+        font-size: 15px;
+    }
+
+    .panel__title .icon-btn:last-of-type {
+        margin-left: -10px;
+    }
+
+    .panel__body {
+        padding: 16px 20px 22px;
+    }
+
+    .panel .act {
+        height: 62px;
+    }
+
+    .panel .text + .text {
+        margin-top: 22px;
+    }
+
+    .panel .word-grid {
+        grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    }
+}
+
+@media not all and (min-width: 901px) and (min-height: 500px) {
+    .turn {
+        display: none;
+    }
+}
+
+/* A window that is only just wide enough: the reciter's name makes room. */
+@media (min-width: 901px) and (max-width: 1240px) and (min-height: 500px) {
+    .dock__tab {
+        padding: 0 12px;
+    }
+
+    .top {
+        gap: 10px;
+    }
+
+    .player__text {
+        display: none;
+    }
+
+    .player__main {
+        padding-left: 4px;
+    }
+}
+
+/* ---------------------------------------------------------------- phones */
+
+@media (max-width: 350px) {
+    .dock__tab {
+        width: 64px;
+    }
+
+    .pill > span {
+        display: none;
+    }
+}
+
+@media (hover: hover) {
+    .icon-btn:hover,
+    .surah__pick:hover {
+        background: var(--fill);
+    }
+
+    .surah__open:hover,
+    .hit:hover,
+    .saved:hover,
+    .source:hover {
+        background: var(--band2);
+    }
+
+    .surah__open {
+        border-radius: 12px;
+    }
+
+    .word:hover {
+        background: color-mix(in srgb, var(--word) 28%, transparent);
+    }
+}
+
+/* Moving between the three pages: the bar and the dock stay where they are
+ * while the page behind them changes. */
+@view-transition {
+    navigation: auto;
+}
+
+.top {
+    view-transition-name: top;
+}
+
+.dock {
+    view-transition-name: dock;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+    animation-duration: .16s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+}
