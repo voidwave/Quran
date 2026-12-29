@@ -52,21 +52,24 @@
     /* Sounds that never line up with the passage must not pile up. */
     const SOUNDS_KEPT = 80;
 
-    const NOTES = {
-        letter: 'حرف مخالف',
-        letterNear: 'حرف متقارب',
-        vowel: 'حركة مخالفة',
-        shadda: 'شدة ناقصة',
-        missing: 'حرف لم يُسمع',
-        maddShort: 'مدّ ناقص',
-        maddLong: 'مدّ زائد',
-        qlqla: 'قلقلة',
-        confidence: 'نطق غير واضح'
-    };
+    /* The model has an alphabet of its own: «دڇ» is a دْ that rebounds, «ننننَ»
+     * a نَّ that is held. The reciter reads them as they are usually written. */
+    function spell(unit) {
+        const { letter, letters, uniform, count, vowel } = Check.unitInfo(unit);
+        if (!letter || !uniform) return letters + vowel;
+        if (vowel) return letter + (count > 1 ? '\u0651' : '') + vowel;
+        return count > 1 && 'اوي'.includes(letter) ? letter : letter + '\u0652';
+    }
 
-    /* «حركة مخالفة: المتوقع «لِ»، وسُمع «لُ»» */
-    const describe = note => (NOTES[note.kind] || note.kind)
-        + (note.expected ? ': المتوقع «' + note.expected + '»' + (note.heard ? '، وسُمع «' + note.heard + '»' : '') : '');
+    /* «سُمع «لُ» بدل «لِ»» */
+    function describe({ kind, expected, heard }) {
+        const wanted = '«' + spell(expected) + '»';
+        const got = heard ? '«' + spell(heard) + '»' : '';
+        if (kind === 'missing') return 'لم يُسمع ' + wanted;
+        if (kind === 'shadda') return (Check.unitInfo(expected).vowel ? 'الشدة' : 'الغنة') + ' ناقصة في ' + wanted;
+        if (kind === 'confidence' || got === wanted) return 'لم يتضح ' + wanted;
+        return 'سُمع ' + got + ' بدل ' + wanted;
+    }
 
     function keepTrail(key, entry, most) {
         try {
@@ -244,7 +247,7 @@
                 sounds.more = false;
                 let used = 0;
                 try {
-                    used = await align(sounds.units, sounds.margins);
+                    used = await align(sounds.units, sounds.margins, !sounds.on);
                 } catch (error) {
                     console.warn(error);
                 }
@@ -259,7 +262,7 @@
         /* Compares the sounds with those of the ayah under the caret, from the
          * word under the caret on, and of the ayah after it, for a recitation
          * that runs on. Resolves to how many of them are used up. */
-        async function align(units, margins) {
+        async function align(units, margins, cut) {
             const passage = host.passage();
             if (!passage || !units.length) return 0;
             const { items, tracker, index } = passage;
@@ -287,7 +290,7 @@
             if (!result) return 0;
             const at = ref => index.get(ref.s + ':' + ref.a + ':' + (ref.wi + 1));
             const settled = settle(result, passage, at);
-            remark(result.flags, settled, passage, at);
+            remark(result.flags, settled, passage, at, cut);
             keepTrail(SOUND_LOG, {
                 at: new Date().toISOString(),
                 units: units.join(' '),
@@ -343,16 +346,17 @@
 
         /* The deviations, as notes on their words. A wrong or a missing letter
          * in the word under the caret is a mistake: the word stays, and is
-         * said again. Words past it are only grazed by the alignment. */
+         * said again; unless it was cut off, when the reciter paused in the
+         * middle of it. Words past it are only grazed by the alignment. */
         let stuck = { i: -1, times: 0 };
 
-        function remark(flags, settled, { items, tracker }, at) {
+        function remark(flags, settled, { items, tracker }, at, cut) {
             const touched = [];
             let onCaret = null;
             for (const flag of flags) {
                 const notes = flag.notes.filter(note => Check.MARK_KINDS[note.kind]);
                 const i = at(flag.ref);
-                if (!notes.length || i === undefined || i > tracker.cursor) continue;
+                if (!notes.length || i === undefined || i > tracker.cursor || (cut && !settled.has(i))) continue;
                 if (i === tracker.cursor) onCaret = onCaret || notes;
                 if (!settled.has(i) && notes.some(note => note.kind === 'letter' || note.kind === 'missing')) {
                     host.mistake(i);
@@ -442,7 +446,11 @@
                     if (mine !== turn) return;
                 }
                 await input.start();
-                if (mine !== turn) return;   // stop() has closed the microphone
+                if (mine !== turn) {
+                    /* Stopped while the browser was still asking for it. */
+                    if (phase === 'off') input.stop();
+                    return;
+                }
                 if (sounding) {
                     if (!loaded) tell('loading');
                     await load();

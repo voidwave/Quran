@@ -78,9 +78,11 @@
     --quran: 'Amiri Quran', 'Uthmanic', 'Noto Naskh Arabic', serif;
     --uthmani: 'Uthmanic', 'Amiri Quran', serif;
 
-    /* The bar, and how far the dock keeps from the bottom edge. */
+    /* The bar, and how far the dock and the bar keep from the edges. */
     --top: calc(62px + env(safe-area-inset-top, 0px));
     --low: max(12px, env(safe-area-inset-bottom, 0px));
+    --left: max(12px, env(safe-area-inset-left, 0px));
+    --right: max(12px, env(safe-area-inset-right, 0px));
     /* The size of the tafsir and translations, set in the settings. */
     --reading: 1;
 }
@@ -257,7 +259,7 @@ mark {
     inset: 0 0 auto;
     z-index: 30;
     height: var(--top);
-    padding: env(safe-area-inset-top, 0px) 12px 0;
+    padding: env(safe-area-inset-top, 0px) var(--right) 0 var(--left);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -325,7 +327,7 @@ mark {
  * buttons of the app so the scrolling thumb stays clear of them. */
 .dock {
     position: fixed;
-    left: 12px;
+    left: var(--left);
     bottom: var(--low);
     height: 64px;
     padding: 0 6px;
@@ -374,8 +376,8 @@ mark {
 /* The player: a strip above the dock while something is recited. */
 .player {
     position: fixed;
-    right: 12px;
-    left: 12px;
+    right: var(--right);
+    left: var(--left);
     bottom: calc(var(--low) + 72px);
     height: 52px;
     padding: 0 14px 0 2px;
@@ -443,8 +445,8 @@ mark {
 
 .tip {
     position: fixed;
-    right: 12px;
-    left: 12px;
+    right: var(--right);
+    left: var(--left);
     bottom: calc(var(--low) + 76px);
     z-index: 25;
     min-height: 46px;
@@ -2053,6 +2055,11 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
 
 /* On <html> data-stage says what is going on: setup, live or done. */
 
+/* A passage is always recited to its end, and no further. */
+[data-stage] #player-loop {
+    display: none;
+}
+
 /* A word, by what is known about it. The ring around the one that is next has
  * to stay sharp, so nothing here filters or masks the word as a whole. */
 .word[data-look="out"],
@@ -2162,6 +2169,10 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
 
 .has-track .drill--setup {
     padding-bottom: calc(var(--low) + 134px);
+}
+
+.drill--setup > * {
+    flex: none;
 }
 
 .drill__head {
@@ -2495,6 +2506,11 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
 
 [data-stage="done"] .lead__close {
     display: flex;
+}
+
+[data-stage="done"] .lead__text {
+    grid-row: 1 / span 2;
+    align-self: center;
 }
 
 [data-stage="done"] .lead__text h2 {
@@ -3394,6 +3410,12 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
     .turn {
         display: none;
     }
+
+    /* While the passage is listened to, its page has more of the screen. */
+    .has-track .drill__chips,
+    .has-track .drill__row--words {
+        display: none;
+    }
 }
 
 /* A window that is only just wide enough: the reciter's name makes room. */
@@ -3423,6 +3445,193 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
     }
 
     .pill > span {
+        display: none;
+    }
+}
+
+/* A short screen: the page needs the room, so what is rarely changed about the
+ * tasmee3 is only in its options. */
+@media (max-width: 900px) and (max-height: 719px), (max-height: 499px) {
+    .drill--setup {
+        padding-top: 11px;
+        gap: 8px;
+    }
+
+    .drill__row--words {
+        display: none;
+    }
+
+    .drill-options .set__row--words {
+        display: flex;
+    }
+
+    .end {
+        height: 52px;
+    }
+
+    .drill__start {
+        gap: 0;
+    }
+
+    .drill__start .main-btn {
+        min-height: 50px;
+    }
+}
+
+/* A phone on its side. The sheets of the tasmee3 are one row: the choice of a
+ * passage beside the dock, the rest along the bottom. */
+@media (max-height: 499px) {
+    .drill {
+        border-radius: 20px 20px 0 0;
+    }
+
+    .drill--setup,
+    .has-track .drill--setup {
+        height: calc(var(--low) + 74px);
+        padding: 0 var(--right) var(--low) calc(var(--left) + 306px);
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .drill__head > div,
+    .drill__chips,
+    .drill__note > span {
+        display: none;
+    }
+
+    .drill__head {
+        order: 1;
+    }
+
+    .drill__head .fill-btn {
+        width: 44px;
+        padding: 0;
+        font-size: 0;
+        gap: 0;
+    }
+
+    .ends {
+        flex: 1.5;
+        gap: 6px;
+    }
+
+    .end {
+        height: 50px;
+    }
+
+    .end__step {
+        width: 38px;
+    }
+
+    .end__number small {
+        font-size: 11.5px;
+        white-space: nowrap;
+    }
+
+    .drill__start {
+        order: 2;
+        flex: 1;
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .drill__start .main-btn {
+        flex: 1;
+        width: auto;
+        padding: 0 10px;
+        font-size: 15.5px;
+        white-space: nowrap;
+    }
+
+    .drill--live {
+        min-height: 0;
+        padding: 8px calc(var(--right) + 6px) calc(var(--low) - 2px) calc(var(--left) + 6px);
+        flex-direction: row;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .say {
+        justify-content: flex-start;
+        text-align: right;
+    }
+
+    .say__more:empty {
+        display: none;
+    }
+
+    .ctls {
+        gap: 4px;
+        align-items: center;
+    }
+
+    .ctl {
+        width: 88px;
+        height: 60px;
+        gap: 3px;
+        font-size: 13px;
+        line-height: 1.3;
+    }
+
+    .ctl--main {
+        width: 96px;
+    }
+
+    .ctl__disc {
+        width: 42px;
+        height: 42px;
+    }
+
+    .ctl__disc .ic {
+        width: 24px;
+        height: 24px;
+    }
+
+    .drill--done {
+        max-height: calc(100% - var(--top) - 50px);
+        padding: 12px calc(var(--right) + 6px) var(--low) calc(var(--left) + 6px);
+    }
+
+    .result__tally {
+        margin-top: 2px;
+    }
+
+    .result__acts {
+        flex-direction: row;
+    }
+
+    .result__acts .main-btn,
+    .result__acts > div {
+        flex: 1;
+        width: auto;
+        min-height: 46px;
+    }
+
+    .result__acts .main-btn {
+        font-size: 15px;
+    }
+}
+
+/* The steppers leave first; a tap on the number opens all the ayahs. */
+@media (max-height: 499px) and (max-width: 780px) {
+    .ends {
+        flex: none;
+    }
+
+    .end {
+        width: 60px;
+    }
+
+    .end__step {
+        display: none;
+    }
+}
+
+@media (max-height: 499px) and (max-width: 700px) {
+    .drill__head,
+    .drill__start .main-btn .ic {
         display: none;
     }
 }

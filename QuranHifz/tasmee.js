@@ -197,6 +197,15 @@
         if (key) setEnd(side, key, state.pick);
     }
 
+    /* Where to scroll to, so a line is the second one that can be read. The
+     * banner of a surah comes along with the line below it. */
+    function headOf(row) {
+        const banner = row.previousElementSibling;
+        const opens = banner && banner.classList.contains('banner');
+        return window.scrollY + (opens ? banner : row).getBoundingClientRect().top - at('top').offsetHeight
+            - (opens ? 6 : view.size.line);
+    }
+
     /* Brings the passage up from under the sheet: its first line comes to the
      * top, unless all of it can be seen already. */
     async function show(smooth) {
@@ -206,7 +215,7 @@
         const bottom = window.scrollY + window.innerHeight - view.options.covered();
         if (first.top >= top - 2 && last.bottom <= bottom + 2) return;
         if (desk.matches) view.reveal(state.a, smooth);
-        else view.scroll(first.top - at('top').offsetHeight - view.size.line, smooth);
+        else view.scroll(headOf(nodeAt(state.a + ':1').parentNode), smooth);
     }
 
     /* The whole passage, one ayah on or back. */
@@ -495,6 +504,7 @@
         unwatch = name === 'live' ? shell.whileOpen(finish) : name === 'done' ? shell.whileOpen(quit) : null;
         keepAwake(name === 'live');
         makeRoom();
+        unpoint();
         paint();
         dressAll();
     }
@@ -686,7 +696,7 @@
         const top = at('top').offsetHeight;
         const bottom = window.innerHeight - (desk.matches ? 0 : sheets.live.offsetHeight);
         if (!up && area.top >= top - 2 && area.bottom <= bottom - line) return;
-        view.scroll(window.scrollY + area.top - top - line, smooth);
+        view.scroll(headOf(node.parentNode), smooth);
     }
 
     function over() {
@@ -865,7 +875,7 @@
         const doing = state.mic && DOING.includes(name);
         const listening = doing && name === 'listening';
         const mark = marks[tracker.cursor] || {};
-        const wrong = Boolean(mark.since);
+        const wrong = listening && !over && Boolean(mark.since);
 
         let say = 'أسمعك، ابدأ التلاوة';
         let more = state.note;
@@ -890,31 +900,37 @@
         } else if (said) {
             say = 'أسمعك، تابع';
         }
+        /* A percentage is not worth reading out every time it moves. */
+        at('say').setAttribute('aria-live', share < 1 ? 'off' : 'polite');
         write('say', say);
         write('say-more', more);
 
-        root.classList.toggle('is-wrong', wrong && !over);
+        root.classList.toggle('is-wrong', wrong);
         at('meter').hidden = !listening || wrong;
 
         const [face, label] = !state.mic ? (over ? ['check', 'النتيجة'] : ['eye', 'الكلمة التالية'])
             : doing ? ['pause', 'إيقاف مؤقت']
                 : ['mic', name === 'failed' ? 'أعد المحاولة' : 'استئناف'];
-        if (at('main-disc').dataset.face !== face) {
-            at('main-disc').innerHTML = icon(face, 34, 2.2);
-            at('main-disc').dataset.face = face;
-        }
+        wear('main-disc', face, 34, 2.2);
         write('main-label', label);
         at('main').classList.toggle('is-listening', listening);
-        write(at('uncover').lastElementChild, state.mic
-            ? (settings.hideMode === 'none' ? 'تجاوز الكلمة' : 'اكشف الكلمة') : 'بقية الآية');
+        const [glyph, about] = !state.mic ? ['rest', 'بقية الآية']
+            : settings.hideMode === 'none' ? ['left', 'تجاوز الكلمة'] : ['eye', 'اكشف الكلمة'];
+        wear('uncover-face', glyph, 27);
+        write('uncover-label', about);
         at('uncover').disabled = over;
         at('hint').disabled = over || Boolean(mark.first) || settings.hideMode === 'none';
     }
 
     /* Leaves a text alone that has not changed, so it is not read out again. */
-    function write(where, value) {
-        const node = typeof where === 'string' ? at(where) : where;
-        if (node.textContent !== value) node.textContent = value;
+    function write(id, value) {
+        if (at(id).textContent !== value) at(id).textContent = value;
+    }
+
+    function wear(id, face, size, stroke) {
+        if (at(id).dataset.face === face) return;
+        at(id).innerHTML = icon(face, size, stroke);
+        at(id).dataset.face = face;
     }
 
     /* ----------------------------------------------------------------------
@@ -1050,9 +1066,13 @@
             + (rows.some(row => row.notes.length) ? '<p class="result__caution">ملاحظات النطق آلية وقد تخطئ، ولا تغني عن معلّم متقن.</p>' : '');
     }
 
+    function unpoint() {
+        for (const word of document.querySelectorAll('.word.is-open')) word.classList.remove('is-open');
+    }
+
     /* Shows a word of the list on its page. */
     async function point(place) {
-        for (const old of document.querySelectorAll('.word.is-open')) old.classList.remove('is-open');
+        unpoint();
         const key = place.slice(0, place.lastIndexOf(':'));
         await view.open(book.pageOf(key));
         const node = nodeAt(place);
