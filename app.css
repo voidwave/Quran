@@ -3478,8 +3478,64 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
     }
 }
 
-/* A phone on its side. The sheets of the tasmee3 are one row: the choice of a
- * passage beside the dock, the rest along the bottom. */
+/* A phone on its side. What can be done with an ayah stands beside its name,
+ * so the sheet has room for the text. */
+@media (max-height: 499px) {
+    .panel__grip {
+        height: 18px;
+    }
+
+    .panel__head {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 6px;
+    }
+
+    .panel__title {
+        display: contents;
+    }
+
+    .panel__title h2 {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .panel__head .acts {
+        order: 1;
+        display: flex;
+        gap: 6px;
+    }
+
+    .panel .act {
+        height: 42px;
+        padding: 0 14px;
+        flex-direction: row;
+        gap: 7px;
+        border-radius: 13px;
+    }
+
+    .panel__close {
+        order: 2;
+    }
+
+    .panel__head .tabs {
+        order: 3;
+        width: 100%;
+    }
+}
+
+@media (max-height: 499px) and (max-width: 780px) {
+    .panel .act {
+        width: 48px;
+        padding: 0;
+        gap: 0;
+        font-size: 0;
+    }
+}
+
+/* The sheets of the tasmee3 are one row there: the choice of a passage beside
+ * the dock, the rest along the bottom. */
 @media (max-height: 499px) {
     .drill {
         border-radius: 20px 20px 0 0;

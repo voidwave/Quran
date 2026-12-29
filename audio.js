@@ -114,7 +114,7 @@
 
     /* The worker's ledger drives the audio byte budget: it has to hear about
      * the files this page stored itself. Messages sent before a worker is in
-     * control are kept and flushed once one is (same pattern as offline.js). */
+     * control are kept and flushed once one is (same pattern as downloads.js). */
     var unsent = [];
 
     function announce(url, bytes) {
