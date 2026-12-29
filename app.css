@@ -1694,6 +1694,359 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
     direction: ltr;
 }
 
+/* --------------------------------------------------------------- tafseer */
+
+.filter {
+    position: sticky;
+    top: var(--top);
+    z-index: 20;
+}
+
+.filter__bar {
+    height: 58px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+}
+
+.filter__chips {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.filter__size {
+    display: none;
+}
+
+/* A choice that is on or off, or picks one of a few. */
+.chip {
+    flex: none;
+    height: 44px;
+    padding: 0 13px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 1.5px solid var(--line2);
+    border-radius: 14px;
+    font-size: 14.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.chip .ic {
+    display: none;
+    color: var(--goldink);
+}
+
+.chip[aria-pressed="true"] {
+    border-color: var(--gold);
+    background: var(--band2);
+    font-weight: 700;
+}
+
+.chip[aria-pressed="true"] .ic {
+    display: block;
+}
+
+/* Its text is on the way. */
+.chip.is-loading .ic {
+    animation: level .5s ease-in-out infinite alternate;
+}
+
+.chip--latin {
+    font-family: var(--latin);
+}
+
+.chip--more {
+    padding: 0 12px;
+    gap: 5px;
+    border: 0;
+    background: var(--fill);
+    font-weight: 600;
+}
+
+.chip--more .ic {
+    display: block;
+    color: inherit;
+}
+
+.ayahs {
+    min-height: calc(100vh - var(--top) - 58px);
+}
+
+/* The longest surah is two hundred screens: an ayah far from the window is
+ * laid out when it comes near. Only where the browser itself keeps the place
+ * while the heights settle, or scrolling up would stumble. */
+@supports (overflow-anchor: auto) {
+    .ayah {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 560px;
+    }
+}
+
+/* The name of the surah, with the button that recites it whole. */
+.opening {
+    position: relative;
+    padding: 14px 18px 12px 44px;
+}
+
+.opening .banner__box {
+    height: auto;
+    padding: 9px 0;
+    gap: 2px;
+    border-radius: 14px;
+}
+
+.opening .banner__box::before {
+    border-radius: 11px;
+}
+
+.opening .surah-name {
+    font-size: 32px;
+}
+
+.opening .banner__basmala {
+    font-size: 17px;
+    line-height: 1.4;
+}
+
+.opening .banner__play {
+    left: 50px;
+}
+
+/* One ayah. The handle runs along the left edge, so the text keeps clear. */
+.ayah {
+    position: relative;
+    padding: 8px 18px 22px 44px;
+    border-bottom: 1px solid var(--line);
+}
+
+.ayah.is-open,
+.ayah.is-recited {
+    background: var(--sel);
+}
+
+.ayah__bar {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.ayah__no {
+    position: relative;
+    flex: none;
+    min-width: 36px;
+    height: 30px;
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid var(--gold);
+    border-radius: 15px;
+    color: var(--goldink);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+/* The ribbon of a bookmark, beside the number. */
+.ayah.is-marked .ayah__no::after {
+    position: absolute;
+    top: 5px;
+    left: -20px;
+    width: 11px;
+    height: 17px;
+    background: var(--gold);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 73%, 0 100%);
+    content: '';
+}
+
+.ayah__play {
+    width: 44px;
+    height: 44px;
+    margin-left: -11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--goldink);
+}
+
+.ayah__text {
+    border-radius: 8px;
+    color: var(--ink);
+    font-family: var(--quran);
+    font-size: 25px;
+    line-height: 2.05;
+    cursor: pointer;
+    text-wrap: pretty;
+}
+
+.ayah__texts {
+    margin-top: 18px;
+}
+
+.ayah__texts:empty {
+    display: none;
+}
+
+/* What can be done with the ayah that was tapped. */
+.ayah__row {
+    margin: 12px 0 2px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+}
+
+.ayah__row .act {
+    height: 56px;
+    gap: 4px;
+    border-radius: 14px;
+    background: var(--sheet);
+    font-size: 12.5px;
+}
+
+.ayah__row .act:first-child {
+    background: var(--gold);
+    color: var(--ongold);
+}
+
+.ayah__row .act[aria-pressed="true"] {
+    background: var(--sheet);
+}
+
+.ayah:not(.is-open) .ayah__play,
+.ayah.is-recited .ayah__play {
+    visibility: visible;
+}
+
+.ayah.is-open .ayah__play {
+    visibility: hidden;
+}
+
+.onward {
+    padding: 22px 18px 6px 44px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.onward__link {
+    min-height: 58px;
+    padding: 6px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-radius: 16px;
+    background: var(--fill);
+    line-height: 1.5;
+    text-decoration: none;
+}
+
+.onward__link--next {
+    background: var(--band);
+}
+
+.onward__link small {
+    color: var(--dim);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.onward__link--next small {
+    color: var(--goldink);
+}
+
+.onward__link b {
+    font-size: 17px;
+}
+
+.onward__credit {
+    display: none;
+}
+
+.reader {
+    padding-bottom: calc(var(--low) + 90px);
+}
+
+.leaf {
+    display: none;
+}
+
+.note__again {
+    margin: 0 8px;
+    padding: 0 20px;
+}
+
+/* The handle: the number of the ayah at the top, and a way through a long
+ * surah in one pull. */
+.rail {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 15;
+    width: 44px;
+    height: 52px;
+    cursor: grab;
+    touch-action: none;
+}
+
+.rail__tab {
+    position: absolute;
+    top: 4px;
+    left: 0;
+    min-width: 34px;
+    height: 44px;
+    padding: 0 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    border-radius: 0 14px 14px 0;
+    background: var(--dock);
+    color: var(--dockgold);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.1;
+    box-shadow: 0 4px 12px rgba(15, 22, 20, .22);
+}
+
+.rail-tip {
+    position: fixed;
+    top: 0;
+    left: 56px;
+    z-index: 26;
+    max-width: calc(100% - 100px);
+    padding: 8px 16px;
+    border-radius: 16px;
+    background: var(--dock);
+    color: #FFFFFF;
+    box-shadow: 0 8px 24px rgba(15, 22, 20, .3);
+    pointer-events: none;
+}
+
+.rail-tip b {
+    display: block;
+    color: var(--dockgold);
+    font-size: 15px;
+}
+
+.rail-tip p {
+    overflow: hidden;
+    font-family: var(--quran);
+    font-size: 18px;
+    line-height: 1.9;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* ------------------------------------------------------------- wide windows */
 
 @media (min-width: 901px) and (min-height: 500px) {
@@ -1953,6 +2306,184 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
         padding: 22px 430px 26px 24px;
     }
 
+    /* The tafseer: the printed page at the right, the list at the left. */
+    .reader {
+        padding: 0 24px 16px;
+        display: grid;
+        grid-template-columns: var(--sheet-w, 480px) minmax(0, 1fr);
+        column-gap: 18px;
+        align-items: start;
+    }
+
+    .leaf {
+        position: sticky;
+        top: calc(var(--top) + 16px);
+        display: block;
+        max-height: calc(100vh - var(--top) - 32px);
+        overflow-y: auto;
+        border-radius: 18px;
+        background: var(--paper);
+        box-shadow: 0 0 0 1px var(--line);
+        scrollbar-width: none;
+    }
+
+    .leaf,
+    .leaf .slot {
+        min-height: min(calc(var(--pad-top) + var(--lh) * 15 + var(--pad-foot)), calc(100vh - var(--top) - 32px));
+    }
+
+    .leaf .slot {
+        height: calc(var(--pad-top) + var(--lh) * 15 + var(--pad-foot));
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    /* The bar keeps its rounded top while the list runs under it. */
+    .filter {
+        padding-top: 16px;
+        background: var(--ground);
+    }
+
+    .filter__bar {
+        height: auto;
+        padding: 12px 24px;
+        align-items: flex-start;
+        border: 1px solid var(--line);
+        border-radius: 22px 22px 0 0;
+        background: var(--sheet);
+    }
+
+    .filter__chips {
+        flex: 0 1 auto;
+        flex-wrap: wrap;
+        gap: 8px;
+        overflow: visible;
+    }
+
+    .chip {
+        padding: 0 15px;
+        gap: 7px;
+        font-size: 15px;
+    }
+
+    .chip--more {
+        margin-left: auto;
+        padding: 0 14px;
+        gap: 6px;
+    }
+
+    .filter__size {
+        flex: none;
+        width: 46px;
+        height: 44px;
+        padding: 0;
+        display: flex;
+    }
+
+    .ayahs {
+        border: 1px solid var(--line);
+        border-top: 0;
+        border-radius: 0 0 22px 22px;
+        background: var(--sheet);
+    }
+
+    .opening {
+        padding: 20px 28px 8px;
+    }
+
+    .opening .banner__box {
+        padding: 12px 0;
+        border-radius: 16px;
+    }
+
+    .opening .surah-name {
+        font-size: 36px;
+    }
+
+    .opening .banner__basmala {
+        font-size: 19px;
+    }
+
+    .opening .banner__play {
+        left: 38px;
+        margin-top: -16px;
+    }
+
+    .ayah {
+        padding: 14px 28px 26px;
+    }
+
+    .ayah__bar {
+        height: 46px;
+    }
+
+    .ayah__no {
+        min-width: 40px;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 16px;
+        font-size: 16px;
+    }
+
+    .ayah__acts {
+        margin-left: -12px;
+        display: flex;
+        gap: 6px;
+    }
+
+    .ayah__acts .act {
+        height: 44px;
+        padding: 0 12px;
+        flex-direction: row;
+        gap: 7px;
+        border-radius: 13px;
+        background: transparent;
+        color: var(--dim);
+        font-size: 14px;
+    }
+
+    .ayah__acts .act.is-playing,
+    .ayah__acts .act[aria-pressed="true"] {
+        color: var(--goldink);
+    }
+
+    .ayah__text {
+        font-size: 30px;
+        line-height: 2.1;
+    }
+
+    /* The texts stand side by side where there is room. */
+    .ayah__texts {
+        margin-top: 16px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+        gap: 18px 30px;
+    }
+
+    .ayah__texts .text + .text {
+        margin-top: 0;
+    }
+
+    .ayah__texts--long {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .onward {
+        padding: 24px 28px 12px;
+        flex-direction: row;
+    }
+
+    .onward__link {
+        flex: 1;
+    }
+
+    .onward__credit {
+        padding: 6px 28px 22px;
+        display: block;
+        color: var(--mute);
+        font-size: 13px;
+    }
+
     .panel {
         inset: calc(var(--top) + 16px) auto 16px 24px;
         z-index: 20;
@@ -2060,14 +2591,24 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
     .word:hover {
         background: color-mix(in srgb, var(--word) 28%, transparent);
     }
+
+    .chip:hover,
+    .ayah__acts .act:hover {
+        background: var(--fill);
+    }
+
+    .chip[aria-pressed="true"]:hover {
+        background: var(--band);
+    }
+
+    .onward__link:hover b {
+        text-decoration: underline;
+    }
 }
 
 /* Moving between the three pages: the bar and the dock stay where they are
- * while the page behind them changes. */
-@view-transition {
-    navigation: auto;
-}
-
+ * while the page behind them changes. (Each page allows it in its head, where
+ * the browser reads it before anything is drawn.) */
 .top {
     view-transition-name: top;
 }

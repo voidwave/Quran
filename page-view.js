@@ -108,8 +108,7 @@
         return card;
     }
 
-    /* A surah opens with its decorated name and, below it, the basmala: the
-     * first ayah of the Quran, as the mushaf text has it. */
+    /* A surah opens with its decorated name and, below it, the basmala. */
     function banner(id, options) {
         const node = element('div', 'banner');
         const box = element('div', 'banner__box');
@@ -120,7 +119,7 @@
         name.setAttribute('aria-hidden', 'true');
         box.appendChild(name);
         if (book.hasBasmala(id)) {
-            const line = element('span', 'banner__basmala', BASMALA);
+            const line = element('span', 'banner__basmala', book.basmala(id));
             line.setAttribute('aria-hidden', 'true');
             box.appendChild(line);
         }
@@ -136,7 +135,6 @@
         return node;
     }
 
-    const BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
 
     /* The file and the font of a page, then its drawing. */
     async function card(page, options) {
@@ -277,6 +275,26 @@
     const windowWidth = () => document.documentElement.clientWidth;
     const barHeight = () => document.getElementById('top').offsetHeight;
 
+    /* The size of a page that has to fit a room on a wide window: as large as
+     * its width and height allow, but never smaller than can be read. */
+    function sizeFor(width, height, smallest) {
+        const byWidth = (width - DESK.side * 2) / EMS;
+        const tall = (height - DESK.top - DESK.foot) / LINES;
+        const glyph = Math.min(byWidth, Math.max(tall / PITCH_TIGHT, smallest));
+        const line = Math.min(glyph * PITCH_WIDE, Math.max(tall, glyph * PITCH_TIGHT));
+        return {
+            glyph, line, top: DESK.top, foot: DESK.foot, row: glyph * EMS,
+            sheet: Math.floor(glyph * EMS + DESK.side * 2), rib: 11
+        };
+    }
+
+    /* Hands a size to the stylesheet. */
+    function setSize(node, size) {
+        const px = { '--fs': size.glyph, '--lh': size.line, '--row': size.row, '--rib': size.rib,
+            '--pad-top': size.top, '--pad-foot': size.foot, '--sheet-w': size.sheet };
+        for (const name of Object.keys(px)) node.style.setProperty(name, Number(px[name].toFixed(3)) + 'px');
+    }
+
     /* ----------------------------------------------------------------------
      * All pages
      * ------------------------------------------------------------------- */
@@ -344,18 +362,12 @@
             const bar = barHeight();
             if (desk.matches) {
                 const room = width - 48 - this.options.room();
-                const pair = (room / 2 - DESK.side * 2) / EMS;
-                const cols = pair >= DESK.pair ? 2 : 1;
-                const byWidth = (room / cols - DESK.side * 2) / EMS;
-                const tall = (height - bar - DESK.gap * 2 - DESK.top - DESK.foot) / LINES;
-                const glyph = Math.min(byWidth, Math.max(tall / PITCH_TIGHT, DESK.smallest));
-                const line = Math.min(glyph * PITCH_WIDE, Math.max(tall, glyph * PITCH_TIGHT));
-                const page = DESK.top + LINES * line + DESK.foot;
-                return {
-                    cols, glyph, line, top: DESK.top, foot: DESK.foot, row: glyph * EMS,
-                    sheet: Math.floor(glyph * EMS + DESK.side * 2), least: 0, rib: 11,
-                    fits: page <= height - bar - DESK.gap + 1
-                };
+                const tall = height - bar - DESK.gap * 2;
+                const cols = (room / 2 - DESK.side * 2) / EMS >= DESK.pair ? 2 : 1;
+                const size = sizeFor(room / cols, tall, DESK.smallest);
+                return Object.assign(size, {
+                    cols, least: 0, fits: size.top + LINES * size.line + size.foot <= tall + DESK.gap + 1
+                });
             }
             /* The dock floats over the foot of the page, so the last line
              * stops above it. */
@@ -386,15 +398,8 @@
                 ? (window.scrollY + barHeight() - this.offsets[index]) / this.heights[index] : 0;
             this.size = size;
 
-            const style = document.documentElement.style;
-            style.setProperty('--fs', size.glyph.toFixed(3) + 'px');
-            style.setProperty('--lh', size.line.toFixed(3) + 'px');
-            style.setProperty('--row', size.row.toFixed(2) + 'px');
-            style.setProperty('--rib', size.rib + 'px');
-            style.setProperty('--pad-top', size.top + 'px');
-            style.setProperty('--pad-foot', size.foot + 'px');
-            style.setProperty('--sheet-w', size.sheet + 'px');
-            style.setProperty('--cols', size.cols);
+            setSize(document.documentElement, size);
+            document.documentElement.style.setProperty('--cols', size.cols);
             this.host.classList.toggle('pages--two', size.cols === 2);
 
             for (let page = 1; page <= book.PAGES; page += 1) {
@@ -624,5 +629,5 @@
         }
     }
 
-    window.QuranPages = { View, card, paint, ribbons, nodesOf, listen, element, EMS };
+    window.QuranPages = { View, card, paint, ribbons, nodesOf, listen, element, sizeFor, setSize };
 })();

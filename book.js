@@ -124,6 +124,12 @@
      * and surah 9 has none. */
     const hasBasmala = id => id !== 1 && id !== 9;
 
+    /* Exactly as quran-uthmani.xml has it (tools/check-app.mjs compares the
+     * two). Where the surah before ends in the letter ba it has a shadda. */
+    const BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
+    const BASMALA_JOINED = 'بِّسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
+    const basmala = id => (id === 95 || id === 97 ? BASMALA_JOINED : BASMALA);
+
     /* "٣ آيات": the noun follows the number. */
     function count(number, one, two, few, many) {
         if (number === 1) return one;
@@ -405,7 +411,7 @@
         url, getJson, digits, latin, ready, PAGES, JUZ,
         get chapters() { return chapters; },
         split, sura, aya, chapter, name, has, compare,
-        pageOf, next, previous, firstOn, lastOn, ayahsOn, juzOf, slotsOf, hasBasmala,
+        pageOf, next, previous, firstOn, lastOn, ayahsOn, juzOf, slotsOf, hasBasmala, basmala,
         count, ayahCount, randomAyah, randomSurah,
         text, forget, uthmani, clean, page, font, words,
         fold, places, searchWords, foundIn
