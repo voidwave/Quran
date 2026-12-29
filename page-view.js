@@ -306,8 +306,7 @@
      *   tap, hold       (word, node) => …
      *   drawn(card)     a page was drawn: hide, mark, …
      *   moved()         another page, or another line, is at the top
-     *   room()          { side } the width kept free beside the pages on wide
-     *                   windows
+     *   room()          the width kept free beside the pages on wide windows
      *   covered()       how much of the window's lower edge is covered now
      */
     class View {

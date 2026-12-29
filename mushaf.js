@@ -21,7 +21,6 @@
     const { desk, icon, escape, marks, store } = shell;
     const digits = book.digits;
 
-    const WORD_AUDIO = 'https://verses.quran.com/';   // word by word recitation
     const TIP_KEY = 'quran-tip';
     const SAVE_MS = 400;     // how long the scrolling rests before the place is stored
     const WARM_MS = 1800;    // when the texts of the sheet are fetched ahead of the first tap
@@ -171,7 +170,7 @@
      * The sheet of a phone
      * ------------------------------------------------------------------- */
 
-    let watcher = null;   // Android's back gesture closes the sheet, where the browser tells
+    let unwatch = null;   // ends the watching for Escape and the back gesture
 
     const sheetHeight = big => {
         const window_ = window.innerHeight;
@@ -189,14 +188,7 @@
         view.snap(false);
         /* Room below the last page, so its last lines come clear of the sheet. */
         document.body.style.paddingBottom = sheetHeight(false) + 'px';
-        if ('CloseWatcher' in window) {
-            try {
-                watcher = new window.CloseWatcher();
-                watcher.onclose = () => closeSheet();
-            } catch (error) {
-                watcher = null;
-            }
-        }
+        unwatch = shell.whileOpen(() => closeSheet());
     }
 
     function closeSheet(leaving) {
@@ -205,11 +197,7 @@
         state.big = false;
         panel.hidden = true;
         root.classList.remove('has-panel');
-        if (watcher) {
-            watcher.onclose = null;
-            watcher.destroy();
-            watcher = null;
-        }
+        unwatch();
         document.body.style.paddingBottom = '';
         if (leaving) {
             settle();
@@ -362,20 +350,6 @@
         }
     }
 
-    /* The sound of one word. The files are named after the place of the word
-     * in its ayah: 17:105, word 5 is wbw/017_105_005.mp3. */
-    let wordAudio = null;
-
-    function playWord(key, place) {
-        const name = book.split(key).concat(place).map(number => String(number).padStart(3, '0')).join('_');
-        if (player.state.on) player.pause();
-        if (!wordAudio) wordAudio = new Audio();
-        wordAudio.src = WORD_AUDIO + 'wbw/' + name + '.mp3';
-        wordAudio.play().catch(error => {
-            if (error.name !== 'AbortError') shell.toast('تعذّر تشغيل تلاوة الكلمة.');
-        });
-    }
-
     body.addEventListener('click', event => {
         const card = event.target.closest('.word-card');
         if (card) {
@@ -383,7 +357,7 @@
             state.key = key;
             state.word = Number(card.dataset.word);
             paint();
-            playWord(key, state.word);
+            player.word(key, state.word);
         } else if (event.target.closest('[data-sources]')) {
             library.open();
         } else if (event.target.closest('a')) {
@@ -502,9 +476,8 @@
 
     document.addEventListener('keydown', event => {
         if (event.target.closest('input, textarea, select, dialog')) return;
-        if (event.key === 'Escape') closeSheet();
         /* In a mushaf the next page is the one on the left. */
-        else if (event.key === 'ArrowLeft') view.turn(1);
+        if (event.key === 'ArrowLeft') view.turn(1);
         else if (event.key === 'ArrowRight') view.turn(-1);
         else return;
         event.preventDefault();
@@ -520,6 +493,7 @@
 
     function layout() {
         if (desk.matches) {
+            if (state.open) unwatch();
             state.open = false;
             root.classList.remove('has-panel');
             document.body.style.paddingBottom = '';

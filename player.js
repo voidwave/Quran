@@ -21,6 +21,8 @@
     const HANDOVER_KEY = 'quran-playing';
     const HANDOVER_MS = 15000;
 
+    const WORD_AUDIO = 'https://verses.quran.com/wbw/';   // word by word recitation
+
     /* Used when the list on the audio server cannot be read. */
     const KNOWN_RECITERS = [
         { id: 'Abdulrahman-AlSudais', name: 'عبدالرحمن السديس' },
@@ -133,6 +135,10 @@
 
     const pathOf = (key, basmala) => files.path(reciterId, book.sura(key), basmala ? 0 : book.aya(key));
 
+    /* Whether anything follows by itself: a chosen passage is always recited
+     * to its end. */
+    const goesOn = () => continuous || state.basmala || Boolean(state.until);
+
     /* What follows a file: the ayah after its basmala, the next ayah, or the
      * basmala of the next surah. */
     function following(key, basmala) {
@@ -145,7 +151,7 @@
 
     /* The next file is fetched while this one sounds, so the two join. */
     function prepare() {
-        const next = continuous || state.basmala ? following(state.key, state.basmala) : null;
+        const next = goesOn() ? following(state.key, state.basmala) : null;
         const path = next && pathOf(next.key, next.basmala);
         if (!path || (ahead && ahead.path === path)) return;
         drop();
@@ -252,15 +258,20 @@
     }
 
     function advance() {
-        const next = continuous || state.basmala ? following(state.key, state.basmala) : null;
+        const next = goesOn() ? following(state.key, state.basmala) : null;
         if (next) {
             load(next.key, next.basmala, 0);
+            return;
+        }
+        /* The next press on play recites the passage again. */
+        if (state.until) {
+            stop();
             return;
         }
         wanted = false;
         state.on = false;
         ui.bar.style.width = '0';
-        if (continuous && !state.until) say('انتهت التلاوة، بلغت آخر المصحف.');
+        if (continuous) say('انتهت التلاوة، بلغت آخر المصحف.');
         changed('state');
     }
 
@@ -290,6 +301,25 @@
         wanted = false;
         state.on = false;
         changed('state');
+    }
+
+    /* The sound of one word; resolves when it has ended. The files are named
+     * after the place of the word in its ayah: 17:105, word 5 is
+     * wbw/017_105_005.mp3. */
+    let wordAudio = null;
+
+    function word(key, place) {
+        const name = book.split(key).concat(place).map(number => String(number).padStart(3, '0')).join('_');
+        if (state.on) pause();
+        if (!wordAudio) wordAudio = new Audio();
+        wordAudio.src = WORD_AUDIO + name + '.mp3';
+        return new Promise(resolve => {
+            wordAudio.onended = resolve;
+            wordAudio.play().catch(error => {
+                if (error.name !== 'AbortError') say('تعذّر تشغيل تلاوة الكلمة.');
+                resolve();
+            });
+        });
     }
 
     /* ----------------------------------------------------------------------
@@ -370,7 +400,7 @@
         get reciterId() { return reciterId; },
         get continuous() { return continuous; },
         recitersReady, setReciter, setContinuous,
-        play, playSurah, toggle, pause, step, stop, handOver, pickUp,
+        play, playSurah, toggle, pause, step, stop, word, handOver, pickUp,
         watch: watcher => watchers.push(watcher)
     };
 })();

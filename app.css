@@ -57,6 +57,7 @@
     --sel: #FBF1D9;
     --ground: #EBE4D3;
     --word: #E3C67C;
+    --fog: rgba(28, 26, 20, .72);
     --dock: #17211F;
     --ondock: #D5DDD8;
     --dockgold: #F2D28C;
@@ -103,6 +104,7 @@ html[data-theme="dark"] {
     --sel: #20251E;
     --ground: #0A0F0E;
     --word: #6B5826;
+    --fog: rgba(236, 228, 208, .66);
     --dock: #2A3633;
     --bar: #323D39;
     --red: #F3A698;
@@ -2047,6 +2049,686 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
     white-space: nowrap;
 }
 
+/* --------------------------------------------------------------- tasmee3 */
+
+/* On <html> data-stage says what is going on: setup, live or done. */
+
+/* A word, by what is known about it. The ring around the one that is next has
+ * to stay sharp, so nothing here filters or masks the word as a whole. */
+.word[data-look="out"],
+.banner.is-out {
+    opacity: .42;
+}
+
+[data-stage="live"] .word[data-look="out"],
+[data-stage="done"] .word[data-look="out"],
+[data-stage="live"] .banner.is-out,
+[data-stage="done"] .banner.is-out {
+    opacity: .26;
+}
+
+.word[data-look="fog"] {
+    color: transparent;
+    text-shadow: 0 0 calc(var(--lh) * .27) var(--fog);
+}
+
+.word[data-look="bar"] {
+    color: transparent;
+}
+
+.word[data-look="bar"]::before {
+    position: absolute;
+    inset: 30% .06em;
+    border-radius: calc(var(--lh) * .14);
+    background: var(--bar);
+    content: '';
+}
+
+.word[data-look="ahead"] {
+    opacity: .5;
+}
+
+/* Its first letters; the rest fades out. */
+.word[data-look="first"] {
+    --tint: var(--goldink);
+    background: linear-gradient(to left, var(--tint) 34%, transparent 58%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.is-wrong .word.is-now[data-look="first"] {
+    --tint: var(--red);
+}
+
+.word.is-now {
+    box-shadow: inset 0 0 0 1.5px var(--gold);
+}
+
+.is-wrong .word.is-now {
+    box-shadow: inset 0 0 0 2px var(--red);
+}
+
+/* What it took: a mistake, a look at the word, a look at its first part. */
+.word[data-look="err"],
+.word[data-look="shown"] {
+    color: var(--red);
+}
+
+.word[data-look="hint"] {
+    color: var(--blue);
+}
+
+.word[data-look="err"]::after,
+.word[data-look="shown"]::after,
+.word[data-look="hint"]::after {
+    position: absolute;
+    inset: auto .1em 5%;
+    border-bottom: 2.5px solid currentColor;
+    content: '';
+}
+
+.word[data-look="shown"]::after {
+    border-bottom-style: dashed;
+}
+
+.word[data-look="hint"]::after {
+    border-bottom-style: dotted;
+}
+
+/* The sheet of each stage. */
+.drill {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    border-radius: 26px 26px 0 0;
+    background: var(--sheet);
+    box-shadow: 0 -6px 24px rgba(15, 22, 20, .13);
+    animation: rise .26s cubic-bezier(.2, .8, .3, 1);
+}
+
+.drill:focus {
+    outline: 0;
+}
+
+/* The choice of a passage lies under the dock. */
+.drill--setup {
+    z-index: 20;
+    padding: 14px 16px calc(var(--low) + 74px);
+    gap: 11px;
+}
+
+.has-track .drill--setup {
+    padding-bottom: calc(var(--low) + 134px);
+}
+
+.drill__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.drill__head > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.drill__head h2 {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.drill__head p {
+    color: var(--dim);
+    font-size: 13.5px;
+}
+
+.drill__head .fill-btn {
+    height: 44px;
+    color: var(--dim);
+    font-size: 14px;
+}
+
+/* Its two ends. */
+.ends {
+    display: flex;
+    gap: 10px;
+}
+
+.end {
+    flex: 1;
+    min-width: 0;
+    height: 58px;
+    display: flex;
+    align-items: stretch;
+    border: 1.5px solid var(--line2);
+    border-radius: 16px;
+}
+
+.end.is-picked {
+    border-color: var(--gold);
+    background: var(--band2);
+}
+
+.end__step {
+    flex: none;
+    width: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    color: var(--goldink);
+}
+
+.end__number {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.25;
+}
+
+.end__number small {
+    color: var(--mute);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.end__number b {
+    font-size: 21px;
+    font-weight: 700;
+}
+
+.drill__chips {
+    margin: 0 -16px;
+    padding: 0 16px;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.drill__chips .chip {
+    flex: 1 0 auto;
+    justify-content: center;
+    font-size: 14px;
+}
+
+.drill__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14.5px;
+    font-weight: 600;
+}
+
+.drill__row .seg {
+    flex: 1;
+}
+
+.drill__row--wide {
+    display: none;
+}
+
+.drill__start {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.drill__note {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.drill__note > span {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--dim);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+/* Reciting: what is being recited and how far along, over the bar. */
+.lead {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 35;
+    height: var(--top);
+    padding: env(safe-area-inset-top, 0px) 16px 0 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    column-gap: 12px;
+    row-gap: 4px;
+    background: var(--paper);
+}
+
+.lead__text {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.lead__text h2 {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lead__text span {
+    color: var(--mute);
+    font-size: 13.5px;
+    white-space: nowrap;
+}
+
+.lead__bar {
+    grid-column: 1;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--bar);
+}
+
+.lead__bar span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--gold);
+    transition: width .2s;
+}
+
+.lead__end {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--sheet);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.lead__close {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    display: none;
+}
+
+.drill--live {
+    min-height: 200px;
+    padding: 14px 18px calc(16px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+    transition: background .15s;
+}
+
+.is-wrong .drill--live {
+    background: var(--redbg);
+}
+
+/* What the page hears, and what the reciter should do. */
+.say {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 2px 10px;
+    text-align: center;
+}
+
+.say__text {
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.is-wrong .say__text {
+    color: var(--red);
+}
+
+.say__more {
+    flex: 0 0 100%;
+    min-height: 20px;
+    color: var(--dim);
+    font-size: 13.5px;
+}
+
+/* The loudness of the voice: it shows that the microphone hears. */
+.meter {
+    height: 22px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.meter i {
+    width: 4px;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--red);
+    transform: scaleY(min(1, calc(.16 + var(--level, 0) * var(--share, 1))));
+    transition: transform .13s linear;
+}
+
+.meter i:nth-child(3n + 1) {
+    --share: .62;
+}
+
+.meter i:nth-child(4n + 2) {
+    --share: 1.25;
+}
+
+.meter i:nth-child(5n + 4) {
+    --share: .8;
+}
+
+.meter i:nth-child(n + 6) {
+    display: none;
+}
+
+.ctls {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+}
+
+.ctl {
+    width: 104px;
+    height: 80px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border-radius: 20px;
+    font-size: 14.5px;
+    font-weight: 600;
+}
+
+.ctl--main {
+    width: 120px;
+    height: auto;
+}
+
+.ctl__disc {
+    width: 76px;
+    height: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--gold);
+    color: var(--ongold);
+}
+
+.is-listening > .ctl__disc {
+    background: var(--red);
+    color: var(--onred);
+}
+
+.drill__end {
+    display: none;
+}
+
+/* How it went. */
+[data-stage="done"] .lead__bar,
+[data-stage="done"] .lead__end,
+[data-stage="done"] .lead__text span {
+    display: none;
+}
+
+[data-stage="done"] .lead__close {
+    display: flex;
+}
+
+[data-stage="done"] .lead__text h2 {
+    font-size: 17px;
+}
+
+.drill--done {
+    max-height: min(500px, calc(100% - var(--top) - 90px));
+    padding: 20px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
+.result__head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.result__head h2 {
+    flex: 1;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.result__head span {
+    color: var(--mute);
+    font-size: 14px;
+}
+
+.result__bar {
+    flex: none;
+    height: 10px;
+    margin-top: 10px;
+    display: flex;
+    gap: 3px;
+}
+
+.result__bar i {
+    border-radius: 5px;
+    background: var(--gold);
+}
+
+.result__bar .is-hint {
+    background: var(--blue);
+}
+
+.result__bar .is-err {
+    background: var(--red);
+}
+
+.result__tally {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 18px;
+    color: var(--dim);
+    font-size: 14.5px;
+}
+
+.result__tally b {
+    color: var(--goldink);
+    font-size: 18px;
+}
+
+.result__tally .is-hint {
+    color: var(--blue);
+}
+
+.result__tally .is-err {
+    color: var(--red);
+}
+
+.result__list {
+    flex: 1;
+    min-height: 0;
+    margin-top: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+.result__list p {
+    padding: 10px 0;
+    color: var(--dim);
+    font-size: 16px;
+    line-height: 1.8;
+}
+
+.result__list .result__caution {
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+}
+
+/* One word to go back to. */
+.slip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-top: 1px solid var(--line);
+}
+
+.slip__open {
+    flex: 1;
+    min-width: 0;
+    min-height: 58px;
+    padding: 4px 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: right;
+}
+
+.slip__word {
+    flex: none;
+    min-width: 92px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: var(--redbg);
+    color: var(--red);
+    font-size: 26px;
+    line-height: 1.7;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.slip--hint .slip__word {
+    background: var(--bluebg);
+    color: var(--blue);
+}
+
+.slip--ok .slip__word {
+    background: var(--band2);
+    color: var(--goldink);
+}
+
+.slip__why {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.5;
+}
+
+.slip__why b {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.slip__why small {
+    color: var(--mute);
+    font-size: 13px;
+}
+
+.result__acts,
+.result__acts > div {
+    display: flex;
+    gap: 8px;
+}
+
+.result__acts {
+    flex-direction: column;
+    padding-top: 10px;
+}
+
+.result__acts .main-btn {
+    min-height: 52px;
+    border-radius: 17px;
+    font-size: 17px;
+}
+
+.result__acts .fill-btn {
+    flex: 1;
+    height: 48px;
+    border-radius: 15px;
+    font-size: 15px;
+}
+
+.result__acts .fill-btn:not(:last-child) {
+    flex: 1.6;
+}
+
+/* The options, and the ayahs of a surah to pick from. */
+.picks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.picks button {
+    min-height: 46px;
+    padding: 9px 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    text-align: right;
+}
+
+.picks b {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.picks small {
+    color: var(--dim);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.5;
+}
+
+.picks button[aria-pressed="true"] {
+    border-color: var(--gold);
+    background: var(--band2);
+}
+
+.drill-options .set__row .seg {
+    width: 210px;
+}
+
+.drill-options .set__row--words {
+    display: none;
+}
+
+.drill-options__note {
+    padding: 12px 0 2px;
+    color: var(--mute);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.drill-grid .ayah-grid {
+    padding: 10px 0 4px;
+}
+
 /* ------------------------------------------------------------- wide windows */
 
 @media (min-width: 901px) and (min-height: 500px) {
@@ -2531,6 +3213,180 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
 
     .panel .word-grid {
         grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    }
+
+    .drill {
+        inset: calc(var(--top) + 16px) auto 16px 24px;
+        z-index: 20;
+        width: 388px;
+        padding: 20px;
+        border-radius: 22px;
+        box-shadow: 0 0 0 1px var(--line);
+        animation: none;
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+
+    .drill--setup,
+    .has-track .drill--setup {
+        padding-bottom: 0;
+        gap: 14px;
+    }
+
+    .drill__chips {
+        margin: 0;
+        padding: 0;
+        flex-wrap: wrap;
+    }
+
+    .drill__row--wide {
+        display: flex;
+    }
+
+    .drill__row--wide > span {
+        flex: 1;
+    }
+
+    .drill__row--wide .seg {
+        flex: none;
+        width: 210px;
+    }
+
+    /* The way to begin is there, however low the window is. */
+    .drill__start {
+        position: sticky;
+        bottom: 0;
+        margin-top: auto;
+        padding: 6px 0 14px;
+        background: var(--sheet);
+    }
+
+    .drill-options .set__row--mistakes,
+    .drill-options .set__row--follows {
+        display: none;
+    }
+
+    /* What is recited stands at the head of the panel. */
+    .lead {
+        inset: calc(var(--top) + 17px) auto auto 25px;
+        z-index: 21;
+        width: 386px;
+        height: auto;
+        padding: 20px 20px 12px;
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 8px;
+        border-radius: 21px 21px 0 0;
+        background: transparent;
+    }
+
+    .lead__text h2 {
+        font-size: 18px;
+    }
+
+    .lead__text span {
+        font-size: 14px;
+    }
+
+    .lead__bar {
+        height: 7px;
+        border-radius: 4px;
+    }
+
+    .lead__end,
+    [data-stage="done"] .lead {
+        display: none;
+    }
+
+    .drill--live {
+        padding-top: 80px;
+        gap: 8px;
+    }
+
+    .say {
+        flex: 1 1 86px;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        padding-bottom: 14px;
+    }
+
+    .say__text {
+        font-size: 20px;
+    }
+
+    .say__more {
+        flex: none;
+        min-height: 22px;
+        font-size: 14.5px;
+    }
+
+    .meter {
+        height: 30px;
+        margin-bottom: 6px;
+        gap: 4px;
+    }
+
+    .meter i:nth-child(n + 6) {
+        display: block;
+    }
+
+    .ctls {
+        flex: 1.6 1 230px;
+        flex-wrap: wrap;
+        align-content: space-between;
+        gap: 8px;
+    }
+
+    .ctl--main {
+        order: -1;
+        width: 100%;
+        gap: 10px;
+        font-size: 16px;
+    }
+
+    .ctl__disc {
+        width: 104px;
+        height: 104px;
+    }
+
+    .ctl__disc .ic {
+        width: 44px;
+        height: 44px;
+    }
+
+    .ctl:not(.ctl--main) {
+        flex: 1;
+        height: 52px;
+        flex-direction: row;
+        gap: 9px;
+        border-radius: 16px;
+        background: var(--fill);
+        font-size: 15.5px;
+    }
+
+    .ctl:not(.ctl--main) .ic {
+        width: 22px;
+        height: 22px;
+    }
+
+    .is-wrong .ctl:not(.ctl--main) {
+        background: var(--sheet);
+    }
+
+    .drill__end {
+        flex: none;
+        height: 48px;
+        display: block;
+        border: 1.5px solid var(--line2);
+        border-radius: 16px;
+        font-size: 15.5px;
+        font-weight: 700;
+    }
+
+    .drill--done {
+        max-height: none;
     }
 }
 

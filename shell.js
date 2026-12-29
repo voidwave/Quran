@@ -180,6 +180,25 @@
         if (box.showModal) box.showModal(); else box.setAttribute('open', '');
     }
 
+    /* For something that is open over the page without being a dialog: calls
+     * close() on Escape and on Android's back gesture. Returns the function
+     * that ends the watching. */
+    function whileOpen(close) {
+        if ('CloseWatcher' in window) {
+            const watcher = new window.CloseWatcher();
+            watcher.onclose = close;
+            return () => {
+                watcher.onclose = null;
+                watcher.destroy();
+            };
+        }
+        const onKey = event => {
+            if (event.key === 'Escape' && !document.querySelector('dialog[open]')) close();
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }
+
     /* ----------------------------------------------------------------------
      * Theme and reading size
      * ------------------------------------------------------------------- */
@@ -659,7 +678,7 @@
     }
 
     window.QuranShell = {
-        desk, calm, store, escape, icon, playIcons, toast, dialog, show,
+        desk, calm, store, escape, icon, playIcons, toast, dialog, show, whileOpen,
         theme, setTheme, setSize, get size() { return size; },
         marks, copy, copyAyah, openGo, openSettings, leave, moved, start
     };
